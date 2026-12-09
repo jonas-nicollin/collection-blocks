@@ -196,13 +196,13 @@
     {
       "source": "extension-selection-editor.css",
       "output": "dist/extension-selection-editor.min.css",
-      "sourceSHA256": "8b731648e28f6c1c9c5001bd140e29861dd7e08d06dab1d20c2c0a24608f6efb",
-      "outputSHA256": "ae09992b4808c0e572277443e5689526b31fb58273fb441b01b9bd7e942827f2",
+      "sourceSHA256": "bf4fca35ed384d43ec2f568832a16380ef88970b722185f6a9c6b57bcf502a8d",
+      "outputSHA256": "24a098c1dff8a5fe48a8af422f0c629b8c6d90d1164320efccde9b076fc9f690",
       "before": {
-        "raw": 6699
+        "raw": 6845
       },
       "after": {
-        "raw": 5857
+        "raw": 5918
       }
     },
     {
@@ -244,13 +244,13 @@
     {
       "source": "gallery-block.css",
       "output": "dist/gallery-block.min.css",
-      "sourceSHA256": "3296114dacc68ff88e684cbcfa4ca6a14333adda6fb73c548a545818d8040f43",
-      "outputSHA256": "d11b6f63751b600cca9deb5954c8ab99a16b116140875e1f47d08d302cd15850",
+      "sourceSHA256": "3d4c2d529092d12410c8af0000a34cbd5000f7590159f19d2207c3522cdf376f",
+      "outputSHA256": "f0de3ff17ffd04083b10e1d25163916c98d7f74b56e58724b2f1b06182321927",
       "before": {
-        "raw": 2980
+        "raw": 3560
       },
       "after": {
-        "raw": 2596
+        "raw": 3078
       }
     },
     {
