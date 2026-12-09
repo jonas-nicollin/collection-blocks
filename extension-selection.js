@@ -24,6 +24,34 @@
     if (!element) return null;
     return validate(JSON.parse(element.textContent), options.sources || {}, options.maxItems);
   }
+  var documents = new Map();
+  async function load(target, options) {
+    var selector = options.selector || '.cb-selection';
+    if (!options.documentUrl) return read(target.querySelector(selector), options);
+    var url = new URL(options.documentUrl, location.href);
+    if (url.origin !== location.origin) throw new Error('Selection source must be same-origin');
+    var path = location.pathname.replace(/\/$/, '') || '/';
+    var localPaths = options.documentPaths || [url.pathname];
+    if (localPaths.includes(path) ||
+        target.getAttribute('data-cb-selection-source') === url.pathname) {
+      return read(target.querySelector(selector), options);
+    }
+    if (!documents.has(url.href)) {
+      var request = fetch(url.href, { credentials: 'same-origin', cache: 'no-cache' })
+        .then(function(response) {
+          if (!response.ok) throw new Error('Selection source unavailable');
+          return response.text();
+        }).then(function(html) { return new DOMParser().parseFromString(html, 'text/html'); });
+      documents.set(url.href, request);
+      request.catch(function() { documents.delete(url.href); });
+    }
+    var doc = await documents.get(url.href);
+    var host = options.documentTarget ? doc.querySelector(options.documentTarget)
+      : doc.getElementById(target.id);
+    var element = host && host.querySelector(selector);
+    if (!element) throw new Error('Shared selection document missing');
+    return read(element, options);
+  }
   async function catalog(sources) {
     var data = window.CollectionBlocks && window.CollectionBlocks.data;
     if (!data) throw new Error('Collection Blocks data unavailable');
@@ -56,6 +84,6 @@
     var items = validate({ version: 1, items: refs }, options.sources || {}, options.maxItems);
     return JSON.stringify({ version: 1, items: items }, null, 2).replace(/</g, '\\u003c');
   }
-  window.CollectionBlocksSelection = { version: '1.0.0', read: read,
+  window.CollectionBlocksSelection = { version: '1.1.0', read: read, load: load,
     validate: validate, catalog: catalog, resolve: resolve, serialize: serialize };
 })();

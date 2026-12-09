@@ -107,7 +107,8 @@
         if (override?.querySelector('img')) {
           bannerBlock = override;
         } else {
-          thumbnail = await loadThumbnail(requestPath, config.thumbnailRequest);
+          thumbnail = await loadThumbnail(requestPath, config.thumbnailRequest ||
+            (config.earlyLoad && window.CollectionBlocksBannerLoading?.getThumbnail(requestPath)));
           if (thumbnail) {
             bannerBlock = null;
             if (config.hideMatchingContentImage) {
@@ -290,7 +291,8 @@
     const banner = document.createElement("div");
     banner.className = 'cb-block bnb-block cb-banner bnb-banner cb-banner--image bnb-banner--image '
       + (config.imageBannerClass || "blog-item-cover-image")
-      + ' is-loading cb-banner--loading bnb-banner--loading';
+      + ' is-loading cb-banner--loading bnb-banner--loading'
+      + (config.earlyLoad ? ' cb-banner--prepared bnb-banner--prepared' : '');
     banner.style.setProperty("--image-focal-point", focalX + " " + focalY);
     banner.style.setProperty("--banner-aspect-ratio", config.bannerAspectRatio || "16 / 9");
 

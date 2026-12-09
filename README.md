@@ -1960,3 +1960,47 @@ current Squarespace item JSON. It shares the normal identity, URL and focal-poin
 validation, and avoids repeating the metadata request. An existing matching
 image preload is reused. Default thumbnail loading is unchanged; early geometry
 and any pilot opt-in belong to the site integration.
+
+### Shared sources, isolated editing and conditional loading (v0.21.0)
+
+Editor configurations use `title` for both the block list and dialog heading.
+The launcher uses the document language (French, otherwise English). With
+`isolateStyles: true`, its controls and stylesheet live in one Shadow Root;
+`stylesheetUrl` is optional when the script and CSS share a filename/location.
+The interface uses system-ui, while Material Symbols retain the configured
+`--ui-font-font-family`. New standalone editor classes are `cb-editor-host`,
+`cb-editor__count` and `cb-editor__source-note`. Buttons prevent additions at
+`maxItems`; removing an item restores capacity. `catalogCategory` optionally
+limits the catalog to one exact collection category.
+
+Query references and the editor accept `documentUrl` and optional
+`documentTarget` to read one canonical, same-origin page's selection document.
+The canonical target carries `data-cb-selection-source="/canonical-page"`, so
+its homepage alias can read locally. Other placements fetch that page once per
+page load, without executing its HTML. `documentPaths` can explicitly identify
+other canonical aliases. Failed remote reads report an error; they do not
+silently substitute another selection. `saveInstruction` tells the editor where
+to paste the export. This is shared **reading**, not an unsupported CMS write API.
+The exported Code Block must be saved on the canonical page for every placement
+to use the modification after reload. Source and item IDs remain unchanged.
+
+`extension-loader.js` consumes `CB_LOADER_CONFIGS`. Each entry has a `key`, a
+`selector`, optional `bodyClasses`, and ordered `assets: [{url, type}]` (`type:
+'style'` for CSS; scripts by default). URLs are shared across matching entries,
+and dependencies finish loading in the declared order. No target means no asset
+request. `onReady` can refresh the owning component. A `cb:assets-ready` event
+reports the key. `CollectionBlocksLoader.refresh({retry: true})` retries failed
+groups. Do not also parser-load the assets managed by this loader. Gallery's
+`waitForFancybox: true` defers mounting viewer-dependent galleries until the
+library and adapter exist, allowing image-row layouts to load independently.
+
+`extension-banner-loading.js` belongs in Header after `CB_BANNER_LOADING_CONFIGS`.
+Entries use `key`, `pathPattern`, `readySelector`, and either `imageSource:
+'thumbnail'` or `imageSelector`. `sizes` and `fallbackWidth` match Banner Block's
+image configuration. The Header starts the image request/preload; Banner Block's
+`earlyLoad: true` reuses the thumbnail promise. The pending root attribute
+`data-cb-banner-pending` lets **site CSS** reserve the matching geometry. It is
+removed on mount or after eight seconds on failure. Existing content remains the
+fallback. The prepared banner pairs `cb-banner--prepared` with
+`bnb-banner--prepared` and reveals its image locally, respecting reduced motion.
+No page is hidden and no site dimensions are hard-coded in either shared module.

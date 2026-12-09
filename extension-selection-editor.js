@@ -3,6 +3,29 @@
   'use strict';
   if (window.CollectionBlocksSelectionEditor) return;
   var active, toolbar, dock, dockMenu, dockToggle, triggers = new Map();
+  var isolatedRoot;
+  var stylesheetURL = document.currentScript && document.currentScript.src
+    ? document.currentScript.src.replace(/\.js(?=[?#]|$)/, '.css') : '';
+  function surface(cfg) {
+    if (!cfg.isolateStyles) return document.body;
+    if (!isolatedRoot) {
+      var host = document.createElement('div'); host.className = 'cb-editor-host';
+      host.style.cssText = 'all:initial;display:block;position:relative;z-index:2147483000';
+      isolatedRoot = host.attachShadow({ mode: 'open' });
+      var sheet = document.createElement('link'); sheet.rel = 'stylesheet';
+      sheet.href = cfg.stylesheetUrl || stylesheetURL;
+      isolatedRoot.append(sheet); document.body.append(host);
+    }
+    return isolatedRoot;
+  }
+  function launcherText() {
+    return /^fr(?:-|$)/i.test(document.documentElement.lang)
+      ? 'Modifier les sélections' : 'Edit selections';
+  }
+  function selectionTitle(cfg, target) {
+    return cfg.title || cfg.targetLabel || target.getAttribute('data-cb-label') ||
+      cfg.openLabel || 'Selection';
+  }
   function node(tag, part, text) {
     var el = document.createElement(tag); el.className = 'cb-editor' + part;
     if (text !== undefined) el.textContent = text;
@@ -57,13 +80,13 @@
     if (!api) return;
     var dialog = node('dialog', ''), selected, catalog = [], index = new Map();
     var filter = '', limit = 24, drag = null, closed = false, matches = [];
-    var restoreScroll = function() {}, returnFocus = document.activeElement;
+    var restoreScroll = function() {}, returnFocus = isolatedRoot?.activeElement || document.activeElement;
     var titleCounts = new Map();
     var refsElement = target.querySelector(cfg.selector || '.cb-selection');
     var status = node('p', '__status'); status.setAttribute('role', 'status');
     var close = button('__close', '×', function() { dialog.close(); }); close.setAttribute('aria-label', 'Fermer');
     if (cfg.icons === 'material-symbols') label(close, '', 'close', cfg);
-    dialog.setAttribute('aria-label', cfg.title || 'Composer une sélection');
+    dialog.setAttribute('aria-label', selectionTitle(cfg, target));
     dialog.addEventListener('close', function() {
       closed = true; restoreScroll(); dialog.remove(); active = null;
       if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
@@ -97,28 +120,36 @@
       var exported = document.createElement('div'), data = document.createElement('div');
       exported.className = cfg.targetClass || target.className;
       // Keep the native edit-mode badge and target identity when replacing the block.
-      ['id', 'data-cb-label', 'data-qb-label', 'data-rb-label', 'data-lb-label'].forEach(function(name) {
+      ['id', 'data-cb-label', 'data-qb-label', 'data-rb-label', 'data-lb-label',
+        'data-cb-selection-source'].forEach(function(name) {
         if (target.hasAttribute(name)) exported.setAttribute(name, target.getAttribute(name));
       });
       if (cfg.targetLabel) exported.setAttribute('data-cb-label', cfg.targetLabel);
+      if (cfg.documentUrl) exported.setAttribute('data-cb-selection-source',
+        new URL(cfg.documentUrl, location.href).pathname);
       data.className = 'cb-selection'; data.hidden = true;
       data.textContent = '\n' + api.serialize(selected, cfg).split('\n').map(function(line) {
         return '    ' + line;
       }).join('\n') + '\n  ';
       exported.append('\n  ', data, '\n'); output.value = exported.outerHTML;
       output.hidden = false; instruction.hidden = false;
-      instruction.textContent = 'Collez ce code dans le Code Block correspondant, puis enregistrez la page.';
+      instruction.textContent = cfg.saveInstruction || 'Collez ce code dans le Code Block correspondant, puis enregistrez la page.';
       try { await navigator.clipboard.writeText(output.value); label(copy, 'Code copié', 'check', cfg); status.textContent = ''; }
       catch (_) { output.focus(); output.select(); status.textContent = 'Sélectionnez et copiez le code ci-dessous.'; }
     });
     copy.setAttribute('aria-live', 'polite');
+    var count = node('span', '__count'); count.setAttribute('aria-live', 'polite');
     var exportArea = node('div', '__export'); exportArea.append(copy, instruction, output);
     left.append(node('h2', '__title', cfg.catalogLabel || 'Choisir les contenus'), search, filters, results);
     right.classList.add('cb-editor__pane--selection');
-    right.append(node('h2', '__title', 'Votre sélection'), list, exportArea);
+    var selectedHeading = node('h2', '__title', 'Votre sélection');
+    selectedHeading.append(count);
+    right.append(selectedHeading, list, exportArea);
     layout.append(left, right);
-    dialog.append(node('p', '__context', cfg.title || cfg.openLabel || 'Composer une sélection'), close, layout, status);
-    document.body.append(dialog);
+    dialog.append(node('h1', '__context', selectionTitle(cfg, target)), close);
+    if (cfg.saveInstruction) dialog.append(node('p', '__source-note', cfg.saveInstruction));
+    dialog.append(layout, status);
+    surface(cfg).append(dialog);
     active = dialog; dialog.showModal(); restoreScroll = lockScroll();
     status.textContent = 'Chargement…'; copy.disabled = true;
     var kinds = cfg.types || [{ key: '', label: 'Tous' }];
@@ -175,7 +206,8 @@
           selected.push(reference(item)); render();
         });
         if (cfg.icons === 'material-symbols') label(add, '', chosen ? 'check' : 'add', cfg);
-        add.disabled = chosen; add.setAttribute('aria-label', 'Ajouter : ' + clean(item.title));
+        add.disabled = chosen || selected.length >= (cfg.maxItems || 25);
+        if (!chosen && add.disabled) add.title = 'Retirez un contenu pour en ajouter un autre.'; add.setAttribute('aria-label', 'Ajouter : ' + clean(item.title));
         row.append(thumbnail(item), caption(item), add); results.append(row);
       });
       requestAnimationFrame(loadNext);
@@ -187,7 +219,7 @@
     }
     results.addEventListener('scroll', loadNext, { passive: true });
     function renderSelection() {
-      list.replaceChildren(); copy.disabled = false; label(copy, 'Copier le Code Block', 'content_copy', cfg);
+      list.replaceChildren(); count.textContent = selected.length + ' / ' + (cfg.maxItems || 25); copy.disabled = false; label(copy, 'Copier le Code Block', 'content_copy', cfg);
       selected.forEach(function(ref, i) {
         var item = index.get(key(ref));
         var row = node('div', '__stop'); row.dataset.key = key(ref);
@@ -244,8 +276,12 @@
     list.addEventListener('pointerup', function() { endDrag(false); });
     list.addEventListener('pointercancel', function() { endDrag(true); });
     try {
-      selected = api.read(refsElement, cfg) || [];
-      catalog = (await api.catalog(cfg.sources)).sort(function(a, b) { return clean(a.title).localeCompare(clean(b.title), 'fr'); });
+      selected = api.load ? await api.load(target, cfg) : api.read(refsElement, cfg);
+      selected = selected || cfg.initialItems || [];
+      selected = api.validate({ version: 1, items: selected }, cfg.sources, cfg.maxItems);
+      catalog = (await api.catalog(cfg.sources)).filter(function(item) {
+        return !cfg.catalogCategory || (item.categories || []).includes(cfg.catalogCategory);
+      }).sort(function(a, b) { return clean(a.title).localeCompare(clean(b.title), 'fr'); });
       if (closed) return;
       catalog.forEach(function(item) {
         var name = normalize(item.title); titleCounts.set(name, (titleCounts.get(name) || 0) + 1);
@@ -266,11 +302,12 @@
     (window.CB_SELECTION_EDITOR_CONFIGS || []).forEach(function(cfg) {
       document.querySelectorAll(cfg.target).forEach(function(target) {
         if (triggers.has(target)) return;
-        var b = button('__trigger', cfg.openLabel || 'Modifier le parcours', function(e) {
+        var b = button('__trigger', '', function(e) {
           e.preventDefault(); e.stopPropagation();
           if (dockMenu) { dockMenu.hidden = true; dockToggle.setAttribute('aria-expanded', 'false'); }
           open(target, cfg);
         });
+        label(b, selectionTitle(cfg, target), 'edit', cfg);
         // Native Squarespace block overlays intercept pointer events inside Code Blocks.
         // Keep the launcher outside those editable surfaces.
         if (cfg.triggerPlacement === 'dock') {
@@ -283,16 +320,16 @@
             });
             dockToggle.setAttribute('aria-controls', dockMenu.id);
             dockToggle.setAttribute('aria-expanded', 'false');
-            label(dockToggle, 'Modifier les sélections', 'edit', cfg);
-            dock.append(dockMenu, dockToggle); document.body.append(dock);
+            label(dockToggle, launcherText(), 'edit', cfg);
+            dock.append(dockMenu, dockToggle); surface(cfg).append(dock);
           }
           b.setAttribute('aria-controls', target.id); dockMenu.append(b);
         } else if (cfg.triggerPlacement === 'target') {
           b.classList.add('cb-editor__trigger--target');
           b.setAttribute('aria-controls', target.id);
-          document.body.append(b);
+          surface(cfg).append(b);
         } else {
-          if (!toolbar) { toolbar = node('div', '__toolbar'); document.body.append(toolbar); }
+          if (!toolbar) { toolbar = node('div', '__toolbar'); surface(cfg).append(toolbar); }
           toolbar.append(b);
         }
         triggers.set(target, b);
@@ -321,7 +358,7 @@
   window.addEventListener('scroll', schedulePosition, { passive: true, capture: true });
   window.addEventListener('resize', schedulePosition);
   document.addEventListener('click', function(event) {
-    if (dock && !dock.contains(event.target)) {
+    if (dock && !event.composedPath().includes(dock)) {
       dockMenu.hidden = true; dockToggle.setAttribute('aria-expanded', 'false');
     }
   });

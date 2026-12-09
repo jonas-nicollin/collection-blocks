@@ -4043,11 +4043,13 @@ function appendPlainItemsProgressive(items, cfg, grid, startIndex, batchSize, do
   var referenceElement = referenceConfig && target.querySelector(
     referenceConfig.selector || '.cb-selection');
   var referenceItems = null;
-  if (referenceElement) {
+  if (referenceElement || referenceConfig?.documentUrl) {
     var referenceAPI = window.CollectionBlocksSelection;
     if (!referenceAPI) throw new Error('Selection extension unavailable');
-    referenceItems = referenceAPI.read(referenceElement, referenceConfig);
-    if (referenceConfig.preserveOrder !== false) cfg.sort = null;
+    referenceItems = referenceAPI.load
+      ? await referenceAPI.load(target, referenceConfig)
+      : referenceAPI.read(referenceElement, referenceConfig);
+    if (referenceItems !== null && referenceConfig.preserveOrder !== false) cfg.sort = null;
   }
   target.dataset.sqbInitialized = 'true';
 

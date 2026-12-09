@@ -42,3 +42,14 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* A local reveal; text and the rest of the document remain available. */
+:where(.cb-banner--prepared).bnb-banner--prepared .cb-banner__image {
+  transition: opacity .18s ease;
+}
+:where(.cb-banner--prepared.cb-banner--loading).bnb-banner--prepared .cb-banner__image {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.cb-banner--prepared).bnb-banner--prepared .cb-banner__image { transition: none; }
+}

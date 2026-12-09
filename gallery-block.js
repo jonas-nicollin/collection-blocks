@@ -11,6 +11,8 @@
   }
   function mount(root, cfg) {
     if (controllers.has(root)) return controllers.get(root);
+    if (cfg.waitForFancybox && cfg.fancybox &&
+        (!window.CollectionBlocksFancybox || !window.Fancybox)) return null;
     var classes = ['cb-block', 'glb-block', 'cb-gallery', 'glb-gallery'];
     var itemSelector = cfg.itemSelector || '.slide';
     var items = Array.from(root.querySelectorAll(itemSelector));

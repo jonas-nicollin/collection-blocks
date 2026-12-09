@@ -4,25 +4,25 @@
     {
       "source": "banner-block.css",
       "output": "dist/banner-block.min.css",
-      "sourceSHA256": "d26d6946d6b2f9ff7e143b13be394ef4700caa21b7b8cb6fa64acc2bd5a890c2",
-      "outputSHA256": "ef89dcc53b6518a6ffecd57ad504cdcadd2d2197aa53adde716c3076633e698f",
+      "sourceSHA256": "0b70131395a42b2b4e0d0b4a559f86b2d47accd833c8db2d4a3e40ad61242189",
+      "outputSHA256": "a0d6a5154e99198cfea92a64c12361d001fb7c8af70c4de43add7904d3ee3ef9",
       "before": {
-        "raw": 1350
+        "raw": 1771
       },
       "after": {
-        "raw": 1166
+        "raw": 1483
       }
     },
     {
       "source": "banner-block.js",
       "output": "dist/banner-block.min.js",
-      "sourceSHA256": "70bb2e8e70a0566d1b6aa736eb203df0b272d06b0c08dd490d4e3ddfa882dfe3",
-      "outputSHA256": "f36d2b408b455edbdc2e0f09f7c7a46343232854e33ef86ffc71f316ff6bcd84",
+      "sourceSHA256": "8a580267aff2b6d19b665d5053e8a778f517b01c5cd64b6a8ea898ce266ec19f",
+      "outputSHA256": "82a321b6fd3f86c04e9ee5ab08b1a9377aa9a9c6c51ed56879f80fa99726e024",
       "before": {
-        "raw": 23100
+        "raw": 23279
       },
       "after": {
-        "raw": 12956
+        "raw": 13085
       }
     },
     {
@@ -47,6 +47,30 @@
       },
       "after": {
         "raw": 48936
+      }
+    },
+    {
+      "source": "extension-loader.js",
+      "output": "dist/extension-loader.min.js",
+      "sourceSHA256": "38c144770cf15d5c62a403fd225729336405189ac47e1b5978c83ba47f8b448e",
+      "outputSHA256": "47257413a25853a29c246ac7a2833468cb370855854cccc01b807f4a39d83998",
+      "before": {
+        "raw": 3141
+      },
+      "after": {
+        "raw": 1871
+      }
+    },
+    {
+      "source": "extension-banner-loading.js",
+      "output": "dist/extension-banner-loading.min.js",
+      "sourceSHA256": "297925094caa1cc323123d49b76994401c4c583141495f89d48d2bc8393d66d3",
+      "outputSHA256": "e781b0f97a41170d61225510dd53398d9a4756c53b8cf762b67df43b25169ba1",
+      "before": {
+        "raw": 3562
+      },
+      "after": {
+        "raw": 2363
       }
     },
     {
@@ -148,37 +172,37 @@
     {
       "source": "extension-selection.js",
       "output": "dist/extension-selection.min.js",
-      "sourceSHA256": "2c19c596e6def00895b6b57d57fc09ef22c7fc777011dbdbb77dd2569bf3a804",
-      "outputSHA256": "a65f908fb3031117f7e3a8f36db927dfb2a765ce46e58817b210f7207a011e9a",
+      "sourceSHA256": "53707d7bff8f581b03e85dc13edcde7f4bd035ec29ec1da3f404aa2df7b12bfa",
+      "outputSHA256": "dfa08aaff10342d3986c5bf4a9d40a538cc9c859814c54960d9bb1f6186974fa",
       "before": {
-        "raw": 2847
+        "raw": 4335
       },
       "after": {
-        "raw": 1772
+        "raw": 2713
       }
     },
     {
       "source": "extension-selection-editor.js",
       "output": "dist/extension-selection-editor.min.js",
-      "sourceSHA256": "eb98d522f0965b05a0b7ee4431a0e18f5dbafb52a1c972ed9750ab044142f425",
-      "outputSHA256": "9187176809264816771899512f51e718477095b4039d67d047117e81e2f28884",
+      "sourceSHA256": "230436e6ca80cc80d0715679d145f5825019b015e5ede093b2cdbe12b982ce9d",
+      "outputSHA256": "acdb47e5a8de022909a26a70bacd303520c8268be51bace6c662f69e811f0e33",
       "before": {
-        "raw": 18876
+        "raw": 20911
       },
       "after": {
-        "raw": 11212
+        "raw": 12477
       }
     },
     {
       "source": "extension-selection-editor.css",
       "output": "dist/extension-selection-editor.min.css",
-      "sourceSHA256": "1a3b2954e3848acd2d1bb6983f6950cd10239d1f81ef6cdb0e6d51a76aea3af9",
-      "outputSHA256": "981eb0788af7cc30f6bcb0b51dbde0e33634a8a677d8db81fa768fad398eaf6a",
+      "sourceSHA256": "8b731648e28f6c1c9c5001bd140e29861dd7e08d06dab1d20c2c0a24608f6efb",
+      "outputSHA256": "ae09992b4808c0e572277443e5689526b31fb58273fb441b01b9bd7e942827f2",
       "before": {
-        "raw": 6255
+        "raw": 6699
       },
       "after": {
-        "raw": 5476
+        "raw": 5857
       }
     },
     {
@@ -232,13 +256,13 @@
     {
       "source": "gallery-block.js",
       "output": "dist/gallery-block.min.js",
-      "sourceSHA256": "ff84bf20a7e4295fc51023025e629ca8f9ee59bae417b8514af1ad6efeaecebf",
-      "outputSHA256": "c6b7b08f6a93db246d7867e0321bf7359390933588b7136719c44403e212fcfd",
+      "sourceSHA256": "4fd7dd8a9c03778ad6278b76672843318139bdcec9171d9b5ee7b20d2afa788d",
+      "outputSHA256": "c16fb5d395aea0f9683609bc9a15f61dce1d51e274645e0e5029503c66215a89",
       "before": {
-        "raw": 6625
+        "raw": 6749
       },
       "after": {
-        "raw": 4071
+        "raw": 4170
       }
     },
     {
@@ -280,13 +304,13 @@
     {
       "source": "query-block.js",
       "output": "dist/query-block.min.js",
-      "sourceSHA256": "a6106fcac219e15e4a8eb453ce734158e1bd759a51cc0c62dfd8ad40cfff7302",
-      "outputSHA256": "8b8017bd229f6c976b7c7cd9cf029642d40d1e6209921b8537779fbd6174175d",
+      "sourceSHA256": "b6abe2f821a3720bfac8ce1a3c78cac7c534d0f7d2ff2605969a45caea8c1558",
+      "outputSHA256": "44549ae149262d2ffa26dcc16f6ba19c50717e35fd6dad9e2ede74322f9f9e5f",
       "before": {
-        "raw": 174303
+        "raw": 174445
       },
       "after": {
-        "raw": 84409
+        "raw": 84460
       }
     },
     {
