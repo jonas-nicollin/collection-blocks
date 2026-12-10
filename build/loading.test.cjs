@@ -82,3 +82,17 @@ for(const min of [false,true]){
   }finally{f.close();}
  });
 }
+
+for (const min of [false,true]) test((min?'distribution':'source')+': banner adopts an early request without duplicating JSON fetch',async()=>{
+ const f=fixture('<body></body>','https://example.com/parcours/a'),{w,d}=f;
+ let calls=0;w.fetch=async()=>{calls++;return{ok:true,json:async()=>({item:{assetUrl:'https://images.example/new.jpg',fullUrl:'/parcours/b'}})}};
+ const early=Promise.resolve({item:{assetUrl:'https://images.example/portrait.jpg',fullUrl:'/parcours/a'}});
+ w.CB_BANNER_LOADING_CONFIGS=[{key:'route',pathPattern:'^/parcours/[^/]+$',imageSource:'thumbnail',thumbnailRequest:path=>path==='/parcours/a'?early:null}];
+ try {
+  w.eval(readFileSync(path.join(__dirname,'..',min?'dist/extension-banner-loading.min.js':'extension-banner-loading.js'),'utf8'));
+  await pause();assert.equal(calls,0);assert(d.querySelector('link[rel="preload"]').href.includes('portrait.jpg'));
+  assert.equal((await w.CollectionBlocksBannerLoading.getThumbnail('/parcours/a')).item.fullUrl,'/parcours/a');
+  w.history.replaceState(null,'','/parcours/b');w.CollectionBlocksBannerLoading.refresh();await pause();
+  assert.equal(calls,1);assert.equal((await w.CollectionBlocksBannerLoading.getThumbnail('/parcours/b')).item.fullUrl,'/parcours/b');
+ } finally {f.close();}
+});

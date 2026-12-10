@@ -33,10 +33,16 @@
     document.documentElement.dataset.cbBannerPending = cfg.key;
     timeout = setTimeout(release, 8000); // Fail open when the block or its media cannot load.
     if (cfg.imageSource === 'thumbnail' && !requests.has(requestPath)) {
-      var request = fetch(requestPath + '?format=json', { credentials: 'same-origin' })
-        .then(function(response) { if (!response.ok) throw new Error('Banner source unavailable'); return response.json(); })
+      var provided = typeof cfg.thumbnailRequest === 'function'
+        ? cfg.thumbnailRequest(requestPath) : null;
+      var request = (provided ? Promise.resolve(provided) :
+        fetch(requestPath + '?format=json', { credentials: 'same-origin' })
+          .then(function(response) { if (!response.ok) throw new Error('Banner source unavailable'); return response.json(); }))
         .then(function(json) {
-          if (!json.item?.assetUrl) throw new Error('Banner image missing');
+          if (!json?.item?.assetUrl) throw new Error('Banner image missing');
+          if (json.item.fullUrl && new URL(json.item.fullUrl, location.href).pathname.replace(/\/$/, '') !== requestPath) {
+            throw new Error('Banner source does not match the current page');
+          }
           if (path() === requestPath) preload(json.item.assetUrl, cfg);
           return json;
         }).catch(function() { if (path() === requestPath) release(); return null; });

@@ -62,3 +62,52 @@ for (const minified of [false, true]) {
     } finally { w.close(); }
   });
 }
+
+for (const minified of [false, true]) {
+  test(`${minified ? 'dist' : 'source'}: shared URLs, browser history, safe fixed action and default isolation`, async () => {
+    const dom = new JSDOM('<button id="open">Open</button>', {
+      url:'https://site.example/about?lang=fr#team', runScripts:'outside-only', pretendToBeVisual:true
+    });
+    const w=dom.window,d=w.document;
+    try {
+      w.eval(readFileSync(path.join(__dirname,'..',minified?'dist/collection-blocks.min.js':'collection-blocks.js'),'utf8'));
+      w.history.replaceState({page:'kept'},'',w.location.href);
+      const box=w.CollectionBlocks.createLightbox({prefix:'qb',urlState:{key:'team'}});
+      const payload={content:'<div class="cb-lightbox__content">Profile</div>',itemUrl:'/equipe/a',
+        trigger:d.querySelector('#open'),cta:{href:'https://booking.example/a',label:'Book',icon:'calendar_today',removeBodyLink:true}};
+      box.syncURL(url=>url==='/equipe/a'?payload:null);
+      box.open(payload);
+      assert.equal(w.location.search,'?lang=fr&cb-lightbox=team&cb-item=%2Fequipe%2Fa');
+      assert.equal(w.location.hash,'#team');
+      assert.equal(w.history.state.page,'kept');
+      assert.equal(box.panel.querySelector('.cb-lightbox__footer').parentElement,box.panel);
+      assert.equal(box.panel.querySelector('.qb-lightbox__cta').href,'https://booking.example/a');
+      w.history.back();await tick();await tick();
+      assert.equal(box.root.getAttribute('aria-hidden'),'true');
+      assert.equal(w.location.search,'?lang=fr');
+      w.history.forward();await tick();await tick();
+      assert.equal(box.root.getAttribute('aria-hidden'),'false');
+      box.close();await tick();await tick();
+      assert.equal(w.location.search,'?lang=fr');
+      assert.equal(d.activeElement.id,'open');
+      // A direct entry has no owned history entry; closing stays on this page.
+      w.history.replaceState(null,'','/about?lang=fr&cb-lightbox=team&cb-item=%2Fequipe%2Fa#team');
+      box.syncURL();assert.equal(box.root.getAttribute('aria-hidden'),'false');
+      box.close();assert.equal(w.location.href,'https://site.example/about?lang=fr#team');
+      w.history.replaceState(null,'','/about?cb-lightbox=team&cb-item=https%3A%2F%2Fevil.example%2Fprofile');
+      box.syncURL();assert.equal(box.root.getAttribute('aria-hidden'),'true');
+      // The existing non-opted-in behavior must not change URL or activate sharing.
+      const plain=w.CollectionBlocks.createLightbox({prefix:'rb'});
+      const untouched=w.location.href;
+      plain.open({...payload,cta:{href:'javascript:bad()'}});
+      assert.equal(w.location.href,untouched);
+      assert(plain.panel.querySelector('.cb-lightbox__footer').hidden);
+      plain.close();assert.equal(w.location.href,untouched);
+      w.fetch=async()=>({ok:true,json:async()=>({item:{body:'<p>Bio</p><p><a href="https://booking.example/a">Book</a></p><p><a href="https://other.example/">Other</a></p>'}})});
+      box.open({...payload,itemBody:{url:'/equipe/a'}});await tick();
+      assert(!box.body.querySelector('a[href="https://booking.example/a"]'));
+      assert(box.body.querySelector('a[href="https://other.example/"]'));
+      box.destroy();plain.destroy();
+    } finally {w.close();}
+  });
+}

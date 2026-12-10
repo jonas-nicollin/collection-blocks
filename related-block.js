@@ -1604,6 +1604,8 @@
             linkLabel: raw.linkLabel || "Voir la page",
             closeLabel: raw.closeLabel || "Fermer",
             itemBody: raw.itemBody === true,
+            urlState: raw.urlState === true,
+            cta: raw.cta || null,
             loadingLabel: raw.loadingLabel,
             errorLabel: raw.errorLabel,
             className: [ CFG.classes?.block || "", raw.className || "" ]
@@ -1689,20 +1691,21 @@
         if (!utils || typeof utils.createLightbox !== "function") return null;
         section.__rbLightbox = utils.createLightbox({
             prefix: "rb",
+            urlState: options.urlState ? { key: CFG.key } : null,
             closeLabel: options.closeLabel,
             className: options.className,
             ariaLabel: CFG.heading || CFG.headingSingular || "Related content"
         });
         return section.__rbLightbox;
     }
-    function openLightbox(section, CFG, item, trigger) {
+    function buildLightboxPayload(CFG, item, trigger) {
         const options = getLightboxOptions(CFG);
         if (!options) return;
-        const lightbox = getOrCreateLightbox(section, CFG);
-        if (!lightbox) return;
-        lightbox.open({
+        return {
             content: buildLightboxContent(item, CFG, options),
             trigger: trigger,
+            itemUrl: item.fullUrl,
+            cta: options.cta ? { ...options.cta, href: item[options.cta.field || "sourceUrl"] } : null,
             closeLabel: options.closeLabel,
             className: options.className,
             ariaLabel: item.title || CFG.heading || CFG.headingSingular || "Related content",
@@ -1710,15 +1713,24 @@
                 url: item.fullUrl, loadingLabel: options.loadingLabel,
                 errorLabel: options.errorLabel, linkLabel: options.linkLabel
             } : null
-        });
+        };
     }
-    function setupLightbox(section, CFG, items) {
+    function setupLightbox(section, CFG, items, urlItems) {
         const options = getLightboxOptions(CFG);
         if (!options || !section) return;
         section.__rbLightboxItems = new Map();
         items.forEach((item, index) => {
             section.__rbLightboxItems.set(getLightboxItemKey(item, index), item);
         });
+        const lightbox = getOrCreateLightbox(section, CFG);
+        section.__rbLightboxConfig = CFG;
+        if (lightbox && options.urlState && lightbox.syncURL) {
+            lightbox.syncURL(url => {
+                const item = (urlItems || items).find(item => item.fullUrl === url);
+                return item ? buildLightboxPayload(CFG, item,
+                    Array.from(section.querySelectorAll('a[href]')).find(a => a.getAttribute('href') === url)) : null;
+            });
+        }
         if (section.__rbLightboxBound) return;
         section.__rbLightboxBound = true;
         section.addEventListener("click", event => {
@@ -1729,7 +1741,8 @@
             const item = section.__rbLightboxItems?.get(card.dataset.rbLightboxKey);
             if (!item) return;
             event.preventDefault();
-            openLightbox(section, CFG, item, card);
+            const lightbox = getOrCreateLightbox(section, section.__rbLightboxConfig);
+            if (lightbox) lightbox.open(buildLightboxPayload(section.__rbLightboxConfig, item, card));
         });
     }
     function buildCard(item, CFG, extraClasses, currentItem, index) {
@@ -1936,7 +1949,7 @@
                 blockPrefix: 'rb', paginated: paginationMode !== 'none',
                 lightbox: !!getLightboxOptions(CFG)
             });
-            setupLightbox(section, CFG, visibleItems);
+            setupLightbox(section, CFG, visibleItems, items);
             applyStateClasses(section);
         }
 
@@ -2501,7 +2514,10 @@ finalItems = applyFallbackFill(finalItems, items, currentItem, {
             runner.start();
             return;
         }
-        const lazyInit = CFG.performance?.lazyInit !== false;
+        const lightboxOptions = getLightboxOptions(CFG);
+        const sharedLightbox = lightboxOptions?.urlState &&
+            new URL(location.href).searchParams.get("cb-lightbox") === CFG.key;
+        const lazyInit = CFG.performance?.lazyInit !== false && !sharedLightbox;
         if (!lazyInit) {
             runner.start();
             return;

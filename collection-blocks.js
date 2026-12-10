@@ -2195,6 +2195,8 @@
     return fragment;
   }
 
+  var activeLightboxClose = null;
+
   function createLightbox(options) {
     options = options || {};
 
@@ -2207,6 +2209,11 @@
     var dynamicClassName = '';
     var bodyRequest = null;
     var bodyRequestVersion = 0;
+    var urlKey = options.urlState && options.urlState.key;
+    var urlResolver = null;
+    var openedItemUrl = null;
+    var actionHref = null;
+    var removeBodyAction = false;
 
     var root = createEl('div', {
       class: classNames(prefixedLightboxClasses(prefix, 'cb-lightbox'), baseClassName),
@@ -2245,8 +2252,12 @@
       class: prefixedLightboxClasses(prefix, 'cb-lightbox__body')
     });
 
+    var footer = createEl('div', {
+      class: prefixedLightboxClasses(prefix, 'cb-lightbox__footer'), hidden: true
+    });
     panel.appendChild(closeButton);
     panel.appendChild(body);
+    panel.appendChild(footer);
     root.appendChild(backdrop);
     root.appendChild(panel);
 
@@ -2303,6 +2314,14 @@
       function ready(html) {
         if (version !== bodyRequestVersion || !isOpen) return;
         replaceChildren(slot, safeLightboxBody(html));
+        if (removeBodyAction && actionHref) {
+          Array.from(slot.querySelectorAll('a[href]')).forEach(function(link) {
+            if (link.href !== actionHref) return;
+            var parent = link.parentElement;
+            link.remove();
+            if (parent && parent.tagName === 'P' && !parent.textContent.trim()) parent.remove();
+          });
+        }
         slot.setAttribute('aria-busy', 'false');
       }
       var cached = lightboxBodyCache.get(url.href);
@@ -2366,8 +2385,90 @@
       }
     }
 
-    function open(payload) {
+    function renderAction(action) {
+      footer.replaceChildren();
+      footer.hidden = true;
+      actionHref = null;
+      removeBodyAction = false;
+      if (!action || !action.href) return;
+      var url;
+      try { url = new URL(action.href, location.href); } catch (_) { return; }
+      if (!/^(https?:|tel:|mailto:)$/.test(url.protocol)) return;
+      actionHref = url.href;
+      removeBodyAction = action.removeBodyLink === true;
+      var link = createEl('a', {
+        class: prefixedLightboxClasses(prefix, 'cb-lightbox__cta'), href: actionHref
+      });
+      if (action.newTab) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+      if (action.icon) {
+        var icon = createEl('span', {
+          class: classNames('ui-icon', 'cb-icon', prefix + '-icon'), 'aria-hidden': 'true'
+        });
+        icon.textContent = action.icon;
+        link.appendChild(icon);
+      }
+      var label = createEl('span', {
+        class: prefixedLightboxClasses(prefix, 'cb-lightbox__cta-text')
+      });
+      label.textContent = action.label || 'Voir la page';
+      link.appendChild(label);
+      footer.appendChild(link);
+      footer.hidden = false;
+    }
+
+    // Only registered, already loaded items can be opened from a shared URL.
+    // Preserve the page's other parameters, hash and history state.
+    function syncURL(resolve) {
+      if (!urlKey) return;
+      if (typeof resolve === 'function') urlResolver = resolve;
+      var params = new URL(location.href).searchParams;
+      var itemUrl = params.get('cb-item');
+      if (params.get('cb-lightbox') !== urlKey || !itemUrl) {
+        close(true);
+        return;
+      }
+      if (isOpen && openedItemUrl === itemUrl) return;
+      var payload = urlResolver && urlResolver(itemUrl);
+      if (payload) open(Object.assign({}, payload, { itemUrl: itemUrl }), true);
+      else close(true);
+    }
+
+    function writeURL(itemUrl) {
+      if (!urlKey || !itemUrl) return;
+      var url = new URL(location.href);
+      if (url.searchParams.get('cb-lightbox') === urlKey &&
+          url.searchParams.get('cb-item') === itemUrl) return;
+      var existing = history.state && history.state.__cbLightbox;
+      var replace = existing && url.searchParams.has('cb-lightbox');
+      url.searchParams.set('cb-lightbox', urlKey);
+      url.searchParams.set('cb-item', itemUrl);
+      var state = Object.assign({}, history.state, {
+        __cbLightbox: { key: urlKey, itemUrl: itemUrl }
+      });
+      history[replace ? 'replaceState' : 'pushState'](state, '', url.href);
+    }
+
+    function clearURL() {
+      if (!urlKey) return;
+      var url = new URL(location.href);
+      if (url.searchParams.get('cb-lightbox') !== urlKey) return;
+      var owned = history.state && history.state.__cbLightbox;
+      if (owned && owned.key === urlKey && owned.itemUrl === openedItemUrl) {
+        history.back();
+      } else {
+        url.searchParams.delete('cb-lightbox');
+        url.searchParams.delete('cb-item');
+        history.replaceState(history.state, '', url.href);
+      }
+    }
+
+    function onPopState() { syncURL(); }
+    if (urlKey) window.addEventListener('popstate', onPopState);
+
+    function open(payload, fromURL) {
       payload = payload || {};
+      if (activeLightboxClose && activeLightboxClose !== close) activeLightboxClose(true);
+      activeLightboxClose = close;
       cancelBodyRequest();
 
       if (!root.parentNode) document.body.appendChild(root);
@@ -2381,6 +2482,11 @@
 
       activeTrigger = payload.trigger || null;
       replaceChildren(body, payload.content);
+      renderAction(payload.cta);
+      openedItemUrl = payload.itemUrl || null;
+      if (!fromURL) writeURL(openedItemUrl);
+      panel.scrollTop = 0;
+      body.scrollTop = 0;
 
       root.setAttribute('aria-hidden', 'false');
       addLightboxOpenClasses(true);
@@ -2400,14 +2506,16 @@
       if (prefix && prefix !== 'cb') root.classList.toggle(prefix + '-lightbox--open', enabled);
     }
 
-    function close() {
+    function close(fromURL) {
       if (!isOpen) return;
+      if (fromURL !== true) clearURL();
       cancelBodyRequest();
 
       root.setAttribute('aria-hidden', 'true');
       addLightboxOpenClasses(false);
       document.removeEventListener('keydown', onKeydown);
       isOpen = false;
+      if (activeLightboxClose === close) activeLightboxClose = null;
 
       if (activeTrigger && typeof activeTrigger.focus === 'function') {
         activeTrigger.focus();
@@ -2423,7 +2531,13 @@
       body: body,
       closeButton: closeButton,
       open: open,
-      close: close
+      close: close,
+      syncURL: syncURL,
+      destroy: function() {
+        close();
+        window.removeEventListener('popstate', onPopState);
+        root.remove();
+      }
     };
   }
 

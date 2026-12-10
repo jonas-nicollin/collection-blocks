@@ -1345,6 +1345,7 @@ function imagePriority(cfg, index, descriptor) {
           label: labelIcon ? '' : label,
           labelIcon: labelIcon,
           iconClassName: 'ui-icon cb-card__tag-icon qb-card__tag-icon',
+          className: def && def.className,
           joinWith: joinWith,
           separateLabel: true,
           labelSuffix: '\u00A0',
@@ -1558,6 +1559,8 @@ function imagePriority(cfg, index, descriptor) {
       linkLabel: raw.linkLabel || 'Voir la page',
       closeLabel: raw.closeLabel || 'Fermer',
       itemBody: raw.itemBody === true,
+      urlState: raw.urlState === true,
+      cta: raw.cta || null,
       loadingLabel: raw.loadingLabel,
       errorLabel: raw.errorLabel,
       className: [cfg && cfg.classes, raw.className],
@@ -1670,6 +1673,7 @@ function imagePriority(cfg, index, descriptor) {
 
     target.__qbLightbox = utils.createLightbox({
       prefix: 'qb',
+      urlState: options.urlState ? { key: cfg.key } : null,
       closeLabel: options.closeLabel,
       className: options.className,
       ariaLabel: (cfg && cfg.heading && cfg.heading.text) || (cfg && cfg.key) || 'Query content',
@@ -1678,7 +1682,7 @@ function imagePriority(cfg, index, descriptor) {
     return target.__qbLightbox;
   }
 
-  function setupLightbox(target, cfg, items) {
+  function setupLightbox(target, cfg, items, urlItems) {
     var options = getLightboxOptions(cfg);
     if (!options || !target) return;
 
@@ -1691,6 +1695,31 @@ function imagePriority(cfg, index, descriptor) {
       if (item.urlId) target.__qbLightboxItemsByUrl.set(String(item.urlId), item);
     });
 
+    var lightbox = getOrCreateLightbox(target, cfg);
+    function payload(item, trigger) {
+      return {
+        content: buildLightboxGroups(item, cfg, options),
+        trigger: trigger,
+        closeLabel: options.closeLabel,
+        className: options.className,
+        ariaLabel: item.title || cfg.key || 'Query content',
+        itemUrl: item.fullUrl,
+        cta: options.cta ? Object.assign({}, options.cta, {
+          href: item[options.cta.field || 'sourceUrl']
+        }) : null,
+        itemBody: options.itemBody ? {
+          url: item.fullUrl, loadingLabel: options.loadingLabel,
+          errorLabel: options.errorLabel, linkLabel: options.linkLabel
+        } : null,
+      };
+    }
+    target.__qbLightboxPayload = payload;
+    if (lightbox && options.urlState && lightbox.syncURL) {
+      lightbox.syncURL(function(url) {
+        var item = (urlItems || items).find(function(item) { return item.fullUrl === url; });
+        return item ? payload(item, Array.from(target.querySelectorAll('a[href]')).find(function(a) { return a.getAttribute('href') === url; })) : null;
+      });
+    }
     if (target.__qbLightboxBound) return;
     target.__qbLightboxBound = true;
 
@@ -1716,17 +1745,7 @@ function imagePriority(cfg, index, descriptor) {
       var lightbox = getOrCreateLightbox(target, cfg);
       if (!lightbox) return;
 
-      lightbox.open({
-        content: buildLightboxGroups(item, cfg, options),
-        trigger: card,
-        closeLabel: options.closeLabel,
-        className: options.className,
-        ariaLabel: item.title || (cfg && cfg.key) || 'Query content',
-        itemBody: options.itemBody ? {
-          url: item.fullUrl, loadingLabel: options.loadingLabel,
-          errorLabel: options.errorLabel, linkLabel: options.linkLabel
-        } : null,
-      });
+      lightbox.open(target.__qbLightboxPayload(item, card));
     });
   }
 
@@ -4803,7 +4822,7 @@ if (canAppendIncrementally) {
         blockPrefix: 'qb', grouped: !!currentGroupBy || currentLayout === 'list',
         paginated: mode !== 'none', lightbox: !!getLightboxOptions(cfgForRender)
       });
-      setupLightbox(target, cfgForRender, shown);
+      setupLightbox(target, cfgForRender, shown, filtered);
 
       if (headingResult.ctaBelowEl) {
         var existing = root.querySelector('.qb-heading__cta-below');
@@ -4887,7 +4906,10 @@ function scheduleConfig(cfg) {
   if (target.dataset.sqbScheduled === 'true') return;
 
   var perf = cfg.performance || {};
-  var lazyInit = perf.lazyInit !== false;
+  var lightboxOptions = getLightboxOptions(cfg);
+  var sharedLightbox = lightboxOptions && lightboxOptions.urlState &&
+    new URL(location.href).searchParams.get('cb-lightbox') === cfg.key;
+  var lazyInit = perf.lazyInit !== false && !sharedLightbox;
 
   if (!lazyInit || !('IntersectionObserver' in window)) {
     runConfig(cfg).catch(function(err) {

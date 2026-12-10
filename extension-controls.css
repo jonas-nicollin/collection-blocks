@@ -7,7 +7,6 @@
   .cb-scroller-prev, .cb-scroller-next) {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: var(--cb-control-gap, .5em);
 }
 

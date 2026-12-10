@@ -789,6 +789,10 @@ Generated block attributes:
 
 ### Shared Query filter classes
 
+Lightbox actions use `cb-lightbox__footer`, `cb-lightbox__cta`, and
+`cb-lightbox__cta-text`, each paired with the owning `qb-*` or `rb-*` alias.
+The optional action footer is a sibling of the scrollable lightbox body.
+
 Each name below also has its `qb-*` alias. Existing filter and mobile panel
 classes remain unchanged. These controls currently belong to Query; no `rb-*`
 or `lb-*` UI is generated for this feature.
@@ -1421,6 +1425,45 @@ combined with its other prefilters. Omitted means no restriction; an empty
 array selects nothing. Requires core v0.9.0. This avoids changing public tags
 for a tightly controlled hero selection and survives title/slug changes.
 
+### Shareable profile lightboxes and persistent actions
+
+Query and Related accept `lightbox.urlState: true` (off by default). Give the
+block a unique, stable `key`. Opening an item adds `cb-lightbox=<key>` and
+`cb-item=<fullUrl>` to the current page URL; the other query parameters and
+anchor remain intact. A shared link opens that item when the block loads.
+Back closes the dialog; Forward opens it again. Closing a direct shared entry
+removes only the two lightbox parameters, without leaving the page.
+
+Only items already loaded into that block's current result set can be resolved.
+Pagination does not require rendering all cards. A matching shared link bypasses
+lazy block initialization, but does not bypass filtering or access protection.
+For links to every item in a large collection, configure a complete index.
+Protected test-page links remain protected.
+
+A separate optional action can stay outside the scrolling body:
+
+```js
+lightbox: {
+  enabled: true,
+  itemBody: true,
+  urlState: true,
+  showLink: false,
+  cta: {
+    field: 'sourceUrl',
+    label: 'Book',
+    icon: 'calendar_today',
+    removeBodyLink: true
+  }
+}
+```
+
+The action uses only the configured field; a missing or unsafe URL hides it.
+`newTab: true` is optional. `removeBodyLink` removes only biography links with
+the exact same destination, leaving all other links intact. The panel-level
+`cb-lightbox__footer`, `cb-lightbox__cta`, and `cb-lightbox__cta-text` have matching
+`qb-*`/`rb-*` aliases. Fixed positioning, width, colors and typography belong in
+site CSS; the default dialog presentation remains unchanged.
+
 ### On-demand post bodies in the built-in lightbox
 
 Query and Related can opt into `lightbox: { enabled: true, itemBody: true }`.
@@ -2024,6 +2067,12 @@ removed on mount or after eight seconds on failure. Existing content remains the
 fallback. The prepared banner pairs `cb-banner--prepared` with
 `bnb-banner--prepared` and reveals its image locally, respecting reduced motion.
 No page is hidden and no site dimensions are hard-coded in either shared module.
+
+For thumbnail banners, an optional `thumbnailRequest(path)` callback may return
+an already-started promise for the native JSON response. The module adopts and
+caches it, so an inline Header bootstrap can start the request before the async
+module arrives without fetching the page twice. Return `null` for other paths
+to use the normal fetch. The response item must match the requested page.
 
 ### Optional common control geometry
 
