@@ -1421,6 +1421,26 @@ combined with its other prefilters. Omitted means no restriction; an empty
 array selects nothing. Requires core v0.9.0. This avoids changing public tags
 for a tightly controlled hero selection and survives title/slug changes.
 
+### On-demand post bodies in the built-in lightbox
+
+Query and Related can opt into `lightbox: { enabled: true, itemBody: true }`.
+The existing dialog fetches the same-origin `item.fullUrl?format=json` only
+after a card is opened. `item.body` supplies the rich text; no full biography is
+added to Collection Data indexes. The site's card groups and lightbox settings
+still provide the portrait, title and metadata. Use `showLink: false` when the
+body already contains its booking or action link.
+
+The supported body content is text, paragraphs, headings, lists, quotations and
+links. Scripts, embeds, forms, inline styles and event handlers are not copied.
+Images belong in the configured media group. A failed request offers the real
+post link; reopening retries it. Closing or replacing the dialog cancels pending
+work. Successful bodies have a five-minute cache limited to 20 posts. The dialog
+keeps keyboard focus inside it and returns focus to its opening card on close.
+
+`loadingLabel`, `errorLabel`, `linkLabel` and `closeLabel` are configurable.
+The new `cb-lightbox__post-body` and `cb-lightbox__status` elements carry their
+`qb-lightbox__*` or `rb-lightbox__*` aliases. This option is off by default.
+
 ### Per-card call to action (v0.10.0)
 
 Query, Related and Locator support an optional `cta` child in `display.groups`.
@@ -2004,3 +2024,10 @@ removed on mount or after eight seconds on failure. Existing content remains the
 fallback. The prepared banner pairs `cb-banner--prepared` with
 `bnb-banner--prepared` and reveals its image locally, respecting reduced motion.
 No page is hidden and no site dimensions are hard-coded in either shared module.
+
+### Optional common control geometry
+
+Load `dist/extension-controls.min.css` only on sites opting into common control
+alignment, icon sizing and keyboard focus. It supplies no colors, font family
+for text, backgrounds, borders or button shapes. It is not loaded automatically
+by the core or loader. Sites retaining their own controls need no change.

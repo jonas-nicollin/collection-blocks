@@ -1603,6 +1603,9 @@
             showLink: raw.showLink ?? true,
             linkLabel: raw.linkLabel || "Voir la page",
             closeLabel: raw.closeLabel || "Fermer",
+            itemBody: raw.itemBody === true,
+            loadingLabel: raw.loadingLabel,
+            errorLabel: raw.errorLabel,
             className: [ CFG.classes?.block || "", raw.className || "" ]
         };
     }
@@ -1702,7 +1705,11 @@
             trigger: trigger,
             closeLabel: options.closeLabel,
             className: options.className,
-            ariaLabel: item.title || CFG.heading || CFG.headingSingular || "Related content"
+            ariaLabel: item.title || CFG.heading || CFG.headingSingular || "Related content",
+            itemBody: options.itemBody ? {
+                url: item.fullUrl, loadingLabel: options.loadingLabel,
+                errorLabel: options.errorLabel, linkLabel: options.linkLabel
+            } : null
         });
     }
     function setupLightbox(section, CFG, items) {

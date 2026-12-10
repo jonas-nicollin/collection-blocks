@@ -40,13 +40,25 @@
     {
       "source": "collection-blocks.js",
       "output": "dist/collection-blocks.min.js",
-      "sourceSHA256": "d711c3ba9852696f06e94d0815fefd7d6440f71aba819772fec1c69cf84b2869",
-      "outputSHA256": "965a39d24be5694fd9c36ec3900433ceda8f747bfcaa40aded21889a3160602a",
+      "sourceSHA256": "262cb0cde0a9eee18c4e7628030d6101aec7087fda1ab6624649fddd5619f99e",
+      "outputSHA256": "f256e350a3b556b78955bd4a2dd606639c2b4adc0998e3630bcaa9357909c23b",
       "before": {
-        "raw": 103496
+        "raw": 108848
       },
       "after": {
-        "raw": 48936
+        "raw": 51655
+      }
+    },
+    {
+      "source": "extension-controls.css",
+      "output": "dist/extension-controls.min.css",
+      "sourceSHA256": "0a29ca142ca11f00449834713104130b5cbb3e857598e7cc9569bcedb7bf9ba9",
+      "outputSHA256": "9b480835e6fc1ad38cd9ae4f5fc8506a8f3dad347c139f41897751d8996d407d",
+      "before": {
+        "raw": 1382
+      },
+      "after": {
+        "raw": 1157
       }
     },
     {
@@ -304,25 +316,25 @@
     {
       "source": "query-block.js",
       "output": "dist/query-block.min.js",
-      "sourceSHA256": "b6abe2f821a3720bfac8ce1a3c78cac7c534d0f7d2ff2605969a45caea8c1558",
-      "outputSHA256": "44549ae149262d2ffa26dcc16f6ba19c50717e35fd6dad9e2ede74322f9f9e5f",
+      "sourceSHA256": "ef02bfee7428ba157a73cc5371c978f33fda116a37f6588984be0b962ca0a4b9",
+      "outputSHA256": "d7845fac436274ad5f7602424c6afbe2aea7004ca9b8e81f097458e865ff3fb2",
       "before": {
-        "raw": 174445
+        "raw": 174749
       },
       "after": {
-        "raw": 84460
+        "raw": 84652
       }
     },
     {
       "source": "related-block.js",
       "output": "dist/related-block.min.js",
-      "sourceSHA256": "164bad7455383a1da7dce1a7cf597f6c5b24ce41a3584a83efd7b01261a3a2a6",
-      "outputSHA256": "3ddb779c90120feff6ee3a7275e6f32d71000478a08558a4f5e3e151c4e55113",
+      "sourceSHA256": "a7b9b72591bd0e18c2b2e71c02e8cd08eb5020ccab6ae753a21b9bbd3960f342",
+      "outputSHA256": "b11db50706341de022676323249061af063e2f79cbb82bdeb9eef93fbdd317e0",
       "before": {
-        "raw": 127344
+        "raw": 127686
       },
       "after": {
-        "raw": 53134
+        "raw": 53326
       }
     },
     {

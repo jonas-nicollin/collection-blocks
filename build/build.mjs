@@ -7,7 +7,7 @@ import path from 'node:path';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const assets = [
   'banner-block.css', 'banner-block.js', 'collection-blocks.css',
-  'collection-blocks.js', 'extension-loader.js', 'extension-banner-loading.js', 'extension-collapse.js', 'extension-explorer.css',
+  'collection-blocks.js', 'extension-controls.css', 'extension-loader.js', 'extension-banner-loading.js', 'extension-collapse.js', 'extension-explorer.css',
   'extension-explorer.js', 'extension-fancybox.js', 'extension-map.js',
   'extension-masonry.js', 'extension-route-planner.css', 'extension-route-planner.js',
   'extension-selection.js', 'extension-selection-editor.js', 'extension-selection-editor.css',

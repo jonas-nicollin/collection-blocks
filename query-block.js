@@ -1557,6 +1557,9 @@ function imagePriority(cfg, index, descriptor) {
       showLink: raw.showLink !== false,
       linkLabel: raw.linkLabel || 'Voir la page',
       closeLabel: raw.closeLabel || 'Fermer',
+      itemBody: raw.itemBody === true,
+      loadingLabel: raw.loadingLabel,
+      errorLabel: raw.errorLabel,
       className: [cfg && cfg.classes, raw.className],
     };
   }
@@ -1719,6 +1722,10 @@ function imagePriority(cfg, index, descriptor) {
         closeLabel: options.closeLabel,
         className: options.className,
         ariaLabel: item.title || (cfg && cfg.key) || 'Query content',
+        itemBody: options.itemBody ? {
+          url: item.fullUrl, loadingLabel: options.loadingLabel,
+          errorLabel: options.errorLabel, linkLabel: options.linkLabel
+        } : null,
       });
     });
   }

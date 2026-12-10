@@ -2160,6 +2160,41 @@
     }
   }
 
+  // Full post bodies are requested only by an explicitly enabled lightbox.
+  // Keep the index small and the cache bounded; failed requests remain retryable.
+  var lightboxBodyCache = new Map();
+
+  function safeLightboxBody(html) {
+    var parsed = new DOMParser().parseFromString(String(html), 'text/html');
+    var fragment = document.createDocumentFragment();
+    var allowed = /^(P|DIV|SPAN|BR|HR|H[1-6]|UL|OL|LI|BLOCKQUOTE|STRONG|EM|B|I|U|S|SUP|SUB|A)$/;
+    function copy(source, target) {
+      Array.from(source.childNodes).forEach(function(child) {
+        if (child.nodeType === 3) {
+          target.appendChild(document.createTextNode(child.textContent));
+        } else if (child.nodeType === 1 && allowed.test(child.tagName)) {
+          var node = document.createElement(child.tagName.toLowerCase());
+          if (child.tagName === 'A') {
+            try {
+              var href = new URL(child.getAttribute('href') || '', location.href);
+              if (/^(https?:|mailto:|tel:)$/.test(href.protocol)) {
+                node.href = href.href;
+                if (child.getAttribute('target') === '_blank') {
+                  node.target = '_blank';
+                  node.rel = 'noopener noreferrer';
+                }
+              }
+            } catch (_) {}
+          }
+          copy(child, node);
+          target.appendChild(node);
+        }
+      });
+    }
+    copy(parsed.body, fragment);
+    return fragment;
+  }
+
   function createLightbox(options) {
     options = options || {};
 
@@ -2170,6 +2205,8 @@
     var baseClassName = classNames(options.className);
     var isOpen = false;
     var dynamicClassName = '';
+    var bodyRequest = null;
+    var bodyRequestVersion = 0;
 
     var root = createEl('div', {
       class: classNames(prefixedLightboxClasses(prefix, 'cb-lightbox'), baseClassName),
@@ -2217,6 +2254,96 @@
 
     function onKeydown(event) {
       if (event.key === 'Escape') close();
+      if (event.key !== 'Tab') return;
+      var controls = Array.from(panel.querySelectorAll(
+        'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex="0"]'
+      )).filter(function(node) { return !node.hidden && !node.closest('[hidden]'); });
+      var first = controls[0] || closeButton;
+      var last = controls[controls.length - 1] || closeButton;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault(); first.focus();
+      }
+    }
+
+    function cancelBodyRequest() {
+      bodyRequestVersion += 1;
+      if (bodyRequest) bodyRequest.abort();
+      bodyRequest = null;
+    }
+
+    function loadItemBody(source) {
+      if (!source || !source.url) return;
+      var slot = createEl('div', {
+        class: prefixedLightboxClasses(prefix, 'cb-lightbox__post-body'),
+        'aria-busy': 'true'
+      });
+      var status = createEl('p', {
+        class: prefixedLightboxClasses(prefix, 'cb-lightbox__status'),
+        role: 'status'
+      });
+      status.textContent = source.loadingLabel || 'Chargement…';
+      slot.appendChild(status);
+      (body.querySelector('.cb-lightbox__content') || body).appendChild(slot);
+      var version = bodyRequestVersion;
+      var url;
+      try {
+        url = new URL(source.url, location.href);
+        if (url.origin !== location.origin || !/^https?:$/.test(url.protocol)) {
+          throw new Error('Lightbox post bodies must use a same-origin URL.');
+        }
+        url.hash = '';
+        url.search = '?format=json';
+      } catch (_) {
+        status.textContent = source.errorLabel || 'Le contenu ne peut pas être chargé.';
+        slot.setAttribute('aria-busy', 'false');
+        return;
+      }
+      function ready(html) {
+        if (version !== bodyRequestVersion || !isOpen) return;
+        replaceChildren(slot, safeLightboxBody(html));
+        slot.setAttribute('aria-busy', 'false');
+      }
+      var cached = lightboxBodyCache.get(url.href);
+      if (cached && Date.now() - cached.at < 300000) {
+        ready(cached.html);
+        return;
+      }
+      var controller = new AbortController();
+      bodyRequest = controller;
+      var timeout = setTimeout(function() { controller.abort(); }, 15000);
+      fetch(url.href, { signal: controller.signal, credentials: 'same-origin' })
+        .then(function(response) {
+          if (!response.ok) throw new Error('Post body unavailable');
+          return response.json();
+        })
+        .then(function(data) {
+          var html = data && data.item && data.item.body;
+          if (typeof html !== 'string' || !html.trim()) throw new Error('Empty post body');
+          if (version !== bodyRequestVersion) return;
+          lightboxBodyCache.delete(url.href);
+          lightboxBodyCache.set(url.href, { html: html, at: Date.now() });
+          if (lightboxBodyCache.size > 20) {
+            lightboxBodyCache.delete(lightboxBodyCache.keys().next().value);
+          }
+          ready(html);
+        })
+        .catch(function() {
+          if (version !== bodyRequestVersion || !isOpen) return;
+          status.textContent = source.errorLabel || 'Le contenu ne peut pas être chargé.';
+          var link = createEl('a', {
+            class: prefixedLightboxClasses(prefix, 'cb-lightbox__link'),
+            href: url.pathname
+          });
+          link.textContent = source.linkLabel || 'Voir la page';
+          slot.appendChild(link);
+          slot.setAttribute('aria-busy', 'false');
+        })
+        .finally(function() {
+          clearTimeout(timeout);
+          if (bodyRequest === controller) bodyRequest = null;
+        });
     }
 
     function setDynamicClasses(classes) {
@@ -2241,6 +2368,7 @@
 
     function open(payload) {
       payload = payload || {};
+      cancelBodyRequest();
 
       if (!root.parentNode) document.body.appendChild(root);
       setDynamicClasses(payload.className);
@@ -2258,6 +2386,7 @@
       addLightboxOpenClasses(true);
       document.addEventListener('keydown', onKeydown);
       isOpen = true;
+      loadItemBody(payload.itemBody);
       closeButton.focus();
     }
 
@@ -2273,6 +2402,7 @@
 
     function close() {
       if (!isOpen) return;
+      cancelBodyRequest();
 
       root.setAttribute('aria-hidden', 'true');
       addLightboxOpenClasses(false);
