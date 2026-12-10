@@ -41,10 +41,10 @@
 .cb-editor__catalog, .cb-editor__selection { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .cb-editor__export { flex: 0 1 auto; min-height: 0; max-height: 48%; overflow: auto; overscroll-behavior: contain; }
 @media (max-width: 768px) { .cb-editor__export { max-height: 55%; } }
-.cb-editor__row, .cb-editor__stop { display: grid; grid-template-columns: 48px minmax(0,1fr) 32px; gap: 10px; align-items: center; min-height: 64px; padding: 0; border-bottom: 1px solid #ddd; }
-.cb-editor__stop { grid-template-columns: 20px 48px minmax(0,1fr) 28px; margin-bottom: 6px; border: 1px solid #ddd; border-radius: 0; padding: 0 8px; }
-/* Let the caption determine row height; the thumbnail fills that height. */
-.cb-editor__image { display: block; width: 48px; height: 0; min-height: 100%; align-self: stretch; object-fit: cover; }
+.cb-editor__row, .cb-editor__stop { display: grid; grid-template-columns: 80px minmax(0,1fr) 32px; gap: 10px; align-items: center; min-height: 80px; padding: 0; border-bottom: 1px solid #ddd; }
+.cb-editor__stop { grid-template-columns: 20px 80px minmax(0,1fr) 28px; margin-bottom: 6px; border: 1px solid #ddd; border-radius: 0; padding: 0 8px; }
+/* Square thumbnails keep a stable crop regardless of caption length. */
+.cb-editor__image { display: block; width: 80px; height: 80px; aspect-ratio: 1; object-fit: cover; }
 .cb-editor__caption { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 0; }
 .cb-editor__name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-editor__kind, .cb-editor__place { font-size: 11px; color: #666; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

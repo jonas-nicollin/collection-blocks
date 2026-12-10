@@ -73,6 +73,9 @@
   function clean(text) {
     var box = document.createElement('textarea'); box.innerHTML = text || ''; return box.value;
   }
+  function categoryKey(text) {
+    return clean(text).normalize('NFC').replace(/[\u2018\u2019\u02bc]/g, "'").trim();
+  }
   function editing() { return !!document.querySelector('.sqs-edit-mode-active, .squarespace-edit-mode-active'); }
   async function open(target, cfg) {
     if (active || !editing()) return;
@@ -279,14 +282,18 @@
       selected = api.load ? await api.load(target, cfg) : api.read(refsElement, cfg);
       selected = selected || cfg.initialItems || [];
       selected = api.validate({ version: 1, items: selected }, cfg.sources, cfg.maxItems);
-      catalog = (await api.catalog(cfg.sources)).filter(function(item) {
-        return !cfg.catalogCategory || (item.categories || []).includes(cfg.catalogCategory);
+      var allItems = await api.catalog(cfg.sources);
+      // A discovery filter must never make an already selected item look missing.
+      index = new Map(allItems.map(function(item) { return [key(reference(item)), item]; }));
+      catalog = allItems.filter(function(item) {
+        return !cfg.catalogCategory || (item.categories || []).some(function(category) {
+          return categoryKey(category) === categoryKey(cfg.catalogCategory);
+        });
       }).sort(function(a, b) { return clean(a.title).localeCompare(clean(b.title), 'fr'); });
       if (closed) return;
       catalog.forEach(function(item) {
         var name = normalize(item.title); titleCounts.set(name, (titleCounts.get(name) || 0) + 1);
       });
-      index = new Map(catalog.map(function(item) { return [key(reference(item)), item]; }));
       render(); status.textContent = ''; search.focus();
     } catch (error) { status.textContent = 'Chargement impossible. ' + error.message; }
   }

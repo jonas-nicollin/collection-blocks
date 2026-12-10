@@ -41,6 +41,23 @@ for(const min of [false,true]){
    assert.equal(d.body.style.overflow,'hidden');s.querySelector('.cb-editor__close').click();assert.equal(d.body.style.overflow,'');
   }finally{f.close();}
  });
+ test(label+': editor matches typographic apostrophes and resolves selections outside its discovery filter',async()=>{
+  const f=fixture('<body class="sqs-edit-mode-active"><div id="interview"><div class="cb-selection">{"version":1,"items":[{"source":"journal","id":"kept"}]}</div></div></body>'),{w,d}=f;
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+  w.CollectionBlocks={data:{getState:async()=>({complete:true,items:[
+   {id:'interview',title:'Interview',categories:['L’Entretien']},
+   {id:'kept',title:'Previously selected',categories:['Portrait']}
+  ]})}};
+  w.CB_SELECTION_EDITOR_CONFIGS=[{target:'#interview',catalogCategory:"L'Entretien",maxItems:2,sources:{journal:{path:'/article'}}}];
+  try{load(w,'extension-selection.js');load(w,'extension-selection-editor.js');d.querySelector('.cb-editor__trigger').click();
+   await until(()=>d.querySelector('.cb-editor__stop'));
+   assert.equal(d.querySelectorAll('.cb-editor__row').length,1);
+   assert(d.querySelector('[aria-label="Ajouter : Interview"]'));
+   assert.equal(d.querySelector('.cb-editor__stop .cb-editor__name').textContent,'Previously selected');
+   assert(!d.querySelector('.cb-editor__stop').textContent.includes('introuvable'));
+  }finally{f.close();}
+ });
  test(label+': loader waits for a target, preserves dependency order and deduplicates',async()=>{
   const f=fixture('<body></body>'),{w,d}=f;
   w.CB_LOADER_CONFIGS=[{key:'map',selector:'#map',assets:[{url:'/map.css',type:'style'},{url:'/adapter.js'},{url:'/map.js'}]}];
