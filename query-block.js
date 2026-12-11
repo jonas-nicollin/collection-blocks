@@ -453,6 +453,8 @@ async function fetchCollectionState(path, maxPages, useSession, ttl, stripFields
 
     var item = {
       id:           raw.id,
+      sourcePath:   sourcePath,
+      selectionSource: raw.selectionSource || '',
       title:        cleanHTML(raw.title || ''),
       fullUrl:      raw.fullUrl || (sourcePath + '/' + (raw.urlId || '')),
       sourceUrl:    raw.sourceUrl || '',
@@ -1559,7 +1561,8 @@ function imagePriority(cfg, index, descriptor) {
       linkLabel: raw.linkLabel || 'Voir la page',
       closeLabel: raw.closeLabel || 'Fermer',
       itemBody: raw.itemBody === true,
-      urlState: raw.urlState === true,
+      urlState: raw.urlState === true || (raw.urlState && typeof raw.urlState === 'object')
+        ? raw.urlState : false,
       cta: raw.cta || null,
       loadingLabel: raw.loadingLabel,
       errorLabel: raw.errorLabel,
@@ -1673,7 +1676,7 @@ function imagePriority(cfg, index, descriptor) {
 
     target.__qbLightbox = utils.createLightbox({
       prefix: 'qb',
-      urlState: options.urlState ? { key: cfg.key } : null,
+      urlState: options.urlState ? Object.assign({ key: cfg.key }, options.urlState === true ? {} : options.urlState) : null,
       closeLabel: options.closeLabel,
       className: options.className,
       ariaLabel: (cfg && cfg.heading && cfg.heading.text) || (cfg && cfg.key) || 'Query content',
@@ -4077,6 +4080,10 @@ function appendPlainItemsProgressive(items, cfg, grid, startIndex, batchSize, do
       : referenceAPI.read(referenceElement, referenceConfig);
     if (referenceItems !== null && referenceConfig.preserveOrder !== false) cfg.sort = null;
   }
+  var orderConfig = cfg.selection && cfg.selection.order;
+  var orderAPI = window.CollectionBlocksSelection;
+  var orderItems = orderConfig && orderAPI
+    ? await orderAPI.load(target, orderConfig) : null;
   target.dataset.sqbInitialized = 'true';
 
     var perf = cfg.performance || {};
@@ -4722,6 +4729,9 @@ requestAnimationFrame(function() {
       if (!fromFilter && !fromPagination && filterWrapper && filterWrapper.qbRefreshCounts) {
         filterWrapper.qbRefreshCounts();
       }
+      if (orderConfig && orderAPI) {
+        filtered = orderAPI.order(filtered, orderItems, orderConfig);
+      }
       var total = filtered.length;
       var shown = filtered.slice(0, currentPage * perPage);
 
@@ -4908,7 +4918,8 @@ function scheduleConfig(cfg) {
   var perf = cfg.performance || {};
   var lightboxOptions = getLightboxOptions(cfg);
   var sharedLightbox = lightboxOptions && lightboxOptions.urlState &&
-    new URL(location.href).searchParams.get('cb-lightbox') === cfg.key;
+    (new URL(location.href).searchParams.get('cb-lightbox') === cfg.key ||
+      (lightboxOptions.urlState.parameter && new URL(location.href).searchParams.has(lightboxOptions.urlState.parameter)));
   var lazyInit = perf.lazyInit !== false && !sharedLightbox;
 
   if (!lazyInit || !('IntersectionObserver' in window)) {
@@ -4975,7 +4986,22 @@ function scheduleConfig(cfg) {
 
   window.QueryBlock = Object.assign({}, window.QueryBlock || {}, {
     filters: filterServices,
-    observeMedia: observeQueryMedia
+    observeMedia: observeQueryMedia,
+    // Data-only editor preview: reuse query predicates and sorting, no card DOM.
+    getOrderItems: async function(config) {
+      var cfg = normalizeConfig(config);
+      var groups = await fetchConfigSources(cfg, 'all');
+      if (groups.some(function(group) { return !group.state.complete || group.state.fetchError; })) {
+        throw new Error('Incomplete source');
+      }
+      var items = filterUniverse(groups.flatMap(function(group) { return group.items; }), cfg);
+      return sortItems(items, cfg.sort).map(function(item) {
+        return Object.assign({}, item, { selectionSource: cfg.selection?.order?.source ||
+          Object.keys(cfg.selection?.order?.sources || {}).find(function(name) {
+            return cfg.selection.order.sources[name].path === item.sourcePath;
+          }) });
+      });
+    }
   });
 
   if (document.readyState === 'loading') {

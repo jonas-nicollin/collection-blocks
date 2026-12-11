@@ -2210,6 +2210,10 @@
     var bodyRequest = null;
     var bodyRequestVersion = 0;
     var urlKey = options.urlState && options.urlState.key;
+    var urlParameter = options.urlState && options.urlState.parameter;
+    var urlPrefix = options.urlState && options.urlState.pathPrefix;
+    var shortURL = /^[a-z][a-z0-9_-]*$/i.test(urlParameter || '') &&
+      /^\/(?!\/)[^?#]*\/$/.test(urlPrefix || '');
     var urlResolver = null;
     var openedItemUrl = null;
     var actionHref = null;
@@ -2323,6 +2327,9 @@
           });
         }
         slot.setAttribute('aria-busy', 'false');
+        // Empty editor wrappers, whitespace and a removed CTA are not a biography.
+        if (!slot.textContent.replace(/[\s\u200b\ufeff]/g, '') &&
+            !slot.querySelector('img,video,audio,iframe,svg,canvas,table,hr')) slot.remove();
       }
       var cached = lightboxBodyCache.get(url.href);
       if (cached && Date.now() - cached.at < 300000) {
@@ -2339,7 +2346,7 @@
         })
         .then(function(data) {
           var html = data && data.item && data.item.body;
-          if (typeof html !== 'string' || !html.trim()) throw new Error('Empty post body');
+          if (typeof html !== 'string') html = '';
           if (version !== bodyRequestVersion) return;
           lightboxBodyCache.delete(url.href);
           lightboxBodyCache.set(url.href, { html: html, at: Date.now() });
@@ -2418,30 +2425,52 @@
 
     // Only registered, already loaded items can be opened from a shared URL.
     // Preserve the page's other parameters, hash and history state.
+    function readURL(url) {
+      if (shortURL) {
+        var slug = url.searchParams.get(urlParameter);
+        if (slug && /^[^/?#\\]+$/.test(slug) && slug !== '.' && slug !== '..') {
+          return urlPrefix + slug;
+        }
+      }
+      return url.searchParams.get('cb-lightbox') === urlKey
+        ? url.searchParams.get('cb-item') : null;
+    }
+
+    function itemURL(itemUrl) {
+      var url = new URL(location.href);
+      var slug = shortURL && itemUrl && itemUrl.startsWith(urlPrefix)
+        ? itemUrl.slice(urlPrefix.length) : '';
+      if (slug && !/[/?#\\]/.test(slug)) {
+        url.searchParams.set(urlParameter, slug);
+        url.searchParams.delete('cb-lightbox');
+        url.searchParams.delete('cb-item');
+      } else if (urlKey && itemUrl) {
+        url.searchParams.set('cb-lightbox', urlKey);
+        url.searchParams.set('cb-item', itemUrl);
+      }
+      return url;
+    }
+
     function syncURL(resolve) {
       if (!urlKey) return;
       if (typeof resolve === 'function') urlResolver = resolve;
-      var params = new URL(location.href).searchParams;
-      var itemUrl = params.get('cb-item');
-      if (params.get('cb-lightbox') !== urlKey || !itemUrl) {
-        close(true);
-        return;
-      }
+      var itemUrl = readURL(new URL(location.href));
+      if (!itemUrl) { close(true); return; }
       if (isOpen && openedItemUrl === itemUrl) return;
       var payload = urlResolver && urlResolver(itemUrl);
-      if (payload) open(Object.assign({}, payload, { itemUrl: itemUrl }), true);
-      else close(true);
+      // Repeated contexts on one page let the first matching block own a short URL.
+      if (payload && !(shortURL && activeLightboxClose && activeLightboxClose !== close)) {
+        open(Object.assign({}, payload, { itemUrl: itemUrl }), true);
+      } else close(true);
     }
 
     function writeURL(itemUrl) {
       if (!urlKey || !itemUrl) return;
-      var url = new URL(location.href);
-      if (url.searchParams.get('cb-lightbox') === urlKey &&
-          url.searchParams.get('cb-item') === itemUrl) return;
+      var current = new URL(location.href), url = itemURL(itemUrl);
+      if (url.href === current.href) return;
       var existing = history.state && history.state.__cbLightbox;
-      var replace = existing && url.searchParams.has('cb-lightbox');
-      url.searchParams.set('cb-lightbox', urlKey);
-      url.searchParams.set('cb-item', itemUrl);
+      var replace = existing && (current.searchParams.has('cb-lightbox') ||
+        (shortURL && current.searchParams.has(urlParameter)));
       var state = Object.assign({}, history.state, {
         __cbLightbox: { key: urlKey, itemUrl: itemUrl }
       });
@@ -2451,13 +2480,16 @@
     function clearURL() {
       if (!urlKey) return;
       var url = new URL(location.href);
-      if (url.searchParams.get('cb-lightbox') !== urlKey) return;
+      if (readURL(url) !== openedItemUrl) return;
       var owned = history.state && history.state.__cbLightbox;
       if (owned && owned.key === urlKey && owned.itemUrl === openedItemUrl) {
         history.back();
       } else {
-        url.searchParams.delete('cb-lightbox');
-        url.searchParams.delete('cb-item');
+        if (shortURL) url.searchParams.delete(urlParameter);
+        if (url.searchParams.get('cb-lightbox') === urlKey) {
+          url.searchParams.delete('cb-lightbox');
+          url.searchParams.delete('cb-item');
+        }
         history.replaceState(history.state, '', url.href);
       }
     }
@@ -2485,6 +2517,9 @@
       renderAction(payload.cta);
       openedItemUrl = payload.itemUrl || null;
       if (!fromURL) writeURL(openedItemUrl);
+      root.dataset.cbShareUrl = urlKey ? itemURL(openedItemUrl).href :
+        new URL(openedItemUrl || location.href, location.href).href;
+      root.dataset.cbShareTitle = payload.ariaLabel || ariaLabel;
       panel.scrollTop = 0;
       body.scrollTop = 0;
 

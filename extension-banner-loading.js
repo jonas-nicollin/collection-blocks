@@ -30,7 +30,9 @@
     });
     if (!active || document.querySelector('.sqs-edit-mode-active, .squarespace-edit-mode-active')) return;
     var cfg = active, requestPath = path();
-    document.documentElement.dataset.cbBannerPending = cfg.key;
+    if (cfg.reserveWhen !== 'source' || cfg.imageSource === 'thumbnail') {
+      document.documentElement.dataset.cbBannerPending = cfg.key;
+    }
     timeout = setTimeout(release, 8000); // Fail open when the block or its media cannot load.
     if (cfg.imageSource === 'thumbnail' && !requests.has(requestPath)) {
       var provided = typeof cfg.thumbnailRequest === 'function'
@@ -54,12 +56,19 @@
       if (cfg.imageSource !== 'thumbnail') {
         var img = document.querySelector(cfg.imageSelector);
         var source = img && (img.getAttribute('data-src') || img.getAttribute('data-image') || img.getAttribute('src'));
-        if (source) { preload(source, cfg); if (observer) observer.disconnect(); }
+        if (source) {
+          if (cfg.reserveWhen === 'source') document.documentElement.dataset.cbBannerPending = cfg.key;
+          preload(source, cfg);
+        } else if (cfg.videoSelector && document.querySelector(cfg.videoSelector)) {
+          document.documentElement.dataset.cbBannerPending = cfg.key;
+        } else if (document.readyState !== 'loading') { release(); }
+
       }
     }
     observer = new MutationObserver(inspect);
     observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     inspect();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inspect, { once: true });
   }
   window.CollectionBlocksBannerLoading = { getThumbnail: function(url) {
     return requests.get(url.replace(/\/$/, '') || '/');

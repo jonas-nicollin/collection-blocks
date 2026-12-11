@@ -82,6 +82,8 @@
     var api = window.CollectionBlocksSelection;
     if (!api) return;
     var dialog = node('dialog', ''), selected, catalog = [], index = new Map();
+    var orderOnly = cfg.mode === 'order';
+    if (orderOnly) dialog.classList.add('cb-editor--order');
     var filter = '', limit = 24, drag = null, closed = false, matches = [];
     var restoreScroll = function() {}, returnFocus = isolatedRoot?.activeElement || document.activeElement;
     var titleCounts = new Map();
@@ -134,7 +136,30 @@
       data.textContent = '\n' + api.serialize(selected, cfg).split('\n').map(function(line) {
         return '    ' + line;
       }).join('\n') + '\n  ';
-      exported.append('\n  ', data, '\n'); output.value = exported.outerHTML;
+      exported.append('\n  ', data, '\n');
+      // A Code Block may contain several targets and static headings. Export the
+      // whole configured root, preserving the other targets' saved order only.
+      var exportRoot = cfg.exportRoot && target.closest(cfg.exportRoot);
+      if (exportRoot && exportRoot !== target) {
+        var copyRoot = exportRoot.cloneNode(true);
+        (window.CB_SELECTION_EDITOR_CONFIGS || []).forEach(function(other) {
+          var original = exportRoot.querySelector(other.target);
+          var clone = copyRoot.querySelector(other.target);
+          if (!original || !clone) return;
+          if (original === target) { clone.replaceWith(exported); return; }
+          var cleanTarget = document.createElement('div');
+          cleanTarget.id = original.id;
+          cleanTarget.className = other.targetClass || 'cb-target';
+          ['data-cb-label', 'data-qb-label', 'data-rb-label', 'data-lb-label',
+            'data-cb-selection-source'].forEach(function(name) {
+            if (original.hasAttribute(name)) cleanTarget.setAttribute(name, original.getAttribute(name));
+          });
+          var refs = original.querySelector(other.selector || '.cb-selection');
+          if (refs) cleanTarget.append(refs.cloneNode(true));
+          clone.replaceWith(cleanTarget);
+        });
+        output.value = copyRoot.outerHTML;
+      } else output.value = exported.outerHTML;
       output.hidden = false; instruction.hidden = false;
       instruction.textContent = cfg.saveInstruction || 'Collez ce code dans le Code Block correspondant, puis enregistrez la page.';
       try { await navigator.clipboard.writeText(output.value); label(copy, 'Code copié', 'check', cfg); status.textContent = ''; }
@@ -145,10 +170,11 @@
     var exportArea = node('div', '__export'); exportArea.append(copy, instruction, output);
     left.append(node('h2', '__title', cfg.catalogLabel || 'Choisir les contenus'), search, filters, results);
     right.classList.add('cb-editor__pane--selection');
-    var selectedHeading = node('h2', '__title', 'Votre sélection');
+    var selectedHeading = node('h2', '__title', orderOnly ? 'Ordre des contenus' : 'Votre sélection');
     selectedHeading.append(count);
     right.append(selectedHeading, list, exportArea);
-    layout.append(left, right);
+    if (!orderOnly) layout.append(left);
+    layout.append(right);
     dialog.append(node('h1', '__context', selectionTitle(cfg, target)), close);
     if (cfg.saveInstruction) dialog.append(node('p', '__source-note', cfg.saveInstruction));
     dialog.append(layout, status);
@@ -222,7 +248,7 @@
     }
     results.addEventListener('scroll', loadNext, { passive: true });
     function renderSelection() {
-      list.replaceChildren(); count.textContent = selected.length + ' / ' + (cfg.maxItems || 25); copy.disabled = false; label(copy, 'Copier le Code Block', 'content_copy', cfg);
+      list.replaceChildren(); count.textContent = orderOnly ? String(selected.length) : selected.length + ' / ' + (cfg.maxItems || 25); copy.disabled = false; label(copy, 'Copier le Code Block', 'content_copy', cfg);
       selected.forEach(function(ref, i) {
         var item = index.get(key(ref));
         var row = node('div', '__stop'); row.dataset.key = key(ref);
@@ -243,12 +269,13 @@
         row.append(handle);
         if (item) row.append(thumbnail(item), caption(item));
         else row.append(node('span', '__missing', 'Contenu introuvable : ' + ref.id));
-        row.append(remove); list.append(row);
+        if (!orderOnly) row.append(remove);
+        list.append(row);
       });
       if (!selected.length) list.append(node('p', '__empty', 'Choisissez un premier contenu.'));
       output.hidden = true; instruction.hidden = true;
     }
-    function render() { renderCatalog(); renderSelection(); }
+    function render() { if (!orderOnly) renderCatalog(); renderSelection(); }
     search.addEventListener('input', function() { limit = 24; results.scrollTop = 0; renderCatalog(); });
     list.addEventListener('pointerdown', function(e) {
       if (e.button !== 0 || !e.target.closest('.cb-editor__drag')) return;
@@ -282,7 +309,13 @@
       selected = api.load ? await api.load(target, cfg) : api.read(refsElement, cfg);
       selected = selected || cfg.initialItems || [];
       selected = api.validate({ version: 1, items: selected }, cfg.sources, cfg.maxItems);
-      var allItems = await api.catalog(cfg.sources);
+      var allItems = orderOnly ? await cfg.getItems() : await api.catalog(cfg.sources);
+      if (orderOnly) {
+        // Membership belongs to the runtime. Removed references disappear and
+        // new matching items are appended in their configured automatic order.
+        allItems = api.order(allItems, selected, cfg);
+        selected = api.validate({ version: 1, items: allItems.map(reference) }, cfg.sources, cfg.maxItems);
+      }
       // A discovery filter must never make an already selected item look missing.
       index = new Map(allItems.map(function(item) { return [key(reference(item)), item]; }));
       catalog = allItems.filter(function(item) {
@@ -294,7 +327,9 @@
       catalog.forEach(function(item) {
         var name = normalize(item.title); titleCounts.set(name, (titleCounts.get(name) || 0) + 1);
       });
-      render(); status.textContent = ''; search.focus();
+      render(); status.textContent = '';
+      if (orderOnly) (list.querySelector('button') || close).focus();
+      else search.focus();
     } catch (error) { status.textContent = 'Chargement impossible. ' + error.message; }
   }
   function refresh() {

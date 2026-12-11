@@ -4,7 +4,7 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "node build.mjs --check",
-    "test": "node --test runtime.test.cjs loading.test.cjs lightbox.test.cjs"
+    "test": "node --test runtime.test.cjs loading.test.cjs lightbox.test.cjs refinements.test.cjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

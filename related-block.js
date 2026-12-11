@@ -1604,7 +1604,8 @@
             linkLabel: raw.linkLabel || "Voir la page",
             closeLabel: raw.closeLabel || "Fermer",
             itemBody: raw.itemBody === true,
-            urlState: raw.urlState === true,
+            urlState: raw.urlState === true || (raw.urlState && typeof raw.urlState === 'object')
+        ? raw.urlState : false,
             cta: raw.cta || null,
             loadingLabel: raw.loadingLabel,
             errorLabel: raw.errorLabel,
@@ -1691,7 +1692,7 @@
         if (!utils || typeof utils.createLightbox !== "function") return null;
         section.__rbLightbox = utils.createLightbox({
             prefix: "rb",
-            urlState: options.urlState ? { key: CFG.key } : null,
+            urlState: options.urlState ? { key: CFG.key, ...(options.urlState === true ? {} : options.urlState) } : null,
             closeLabel: options.closeLabel,
             className: options.className,
             ariaLabel: CFG.heading || CFG.headingSingular || "Related content"
@@ -2068,6 +2069,46 @@
         }
         reorderRelatedBlocks(target);
     }
+function selectOrderedCandidates(allItems, currentItem, CFG, orderRefs, unlimited) {
+    const candidates = [];
+
+    allItems.forEach(item => {
+        if (!item) return;
+        if (!matchesConfiguredItemFilter(item, CFG.preFilter)) return;
+        if (!passesConstraints(item, currentItem, CFG.selection)) return;
+        if (!evaluateMatchGroups(item, currentItem, CFG.selection, {
+            allItems: allItems
+        })) return;
+
+        const score = computeCandidateScore(item, currentItem, CFG.selection);
+
+        if (
+            CFG.selection?.score?.enabled &&
+            score < Number(CFG.selection.score.minScore || 0)
+        ) return;
+
+        candidates.push({
+            ...mapItemForRender(item, CFG),
+            _score: score
+        });
+    });
+
+    let result = sortItemsByRules(candidates, CFG.selection?.sort || [], currentItem);
+    result = uniqBy(result, i => String(i.fullUrl || i.title || ""));
+
+    const limit = CFG.selection?.limit === "all"
+        ? Infinity
+        : Number(CFG.selection?.limit || CFG.display?.maxItems || result.length);
+
+    const orderConfig = CFG.selection?.order;
+    if (orderConfig && window.CollectionBlocksSelection) {
+        result = window.CollectionBlocksSelection.order(result, orderRefs, orderConfig);
+    }
+    if (!unlimited && limit > 0) result = result.slice(0, limit);
+
+return result;
+}
+
     function createRunner(CFG) {
         CFG = Object.assign({
             enabled: true,
@@ -2328,40 +2369,11 @@ if (
     }
 }
 
+const orderConfig = CFG.selection?.order;
+const orderAPI = window.CollectionBlocksSelection;
+let orderRefs = orderConfig && orderAPI ? await orderAPI.load(target, orderConfig) : null;
 function computeFinalItems(allItems) {
-    const candidates = [];
-
-    allItems.forEach(item => {
-        if (!item) return;
-        if (!matchesConfiguredItemFilter(item, CFG.preFilter)) return;
-        if (!passesConstraints(item, currentItem, CFG.selection)) return;
-        if (!evaluateMatchGroups(item, currentItem, CFG.selection, {
-            allItems: allItems
-        })) return;
-
-        const score = computeCandidateScore(item, currentItem, CFG.selection);
-
-        if (
-            CFG.selection?.score?.enabled &&
-            score < Number(CFG.selection.score.minScore || 0)
-        ) return;
-
-        candidates.push({
-            ...mapItemForRender(item, CFG),
-            _score: score
-        });
-    });
-
-    let result = sortItemsByRules(candidates, CFG.selection?.sort || [], currentItem);
-    result = uniqBy(result, i => String(i.fullUrl || i.title || ""));
-
-    const limit = CFG.selection?.limit === "all"
-        ? Infinity
-        : Number(CFG.selection?.limit || CFG.display?.maxItems || result.length);
-
-    if (limit > 0) result = result.slice(0, limit);
-
-return result;
+    return selectOrderedCandidates(allItems, currentItem, CFG, orderRefs, false);
 }
 
 let finalItems = computeFinalItems(items);
@@ -2433,7 +2445,21 @@ finalItems = applyFallbackFill(finalItems, items, currentItem, {
             });
         }
         return {
-            start: start
+            start: start,
+            getOrderItems: async function() {
+                const state = await fetchCollectionState(CFG, 'all');
+                if (!state.complete || state.fetchError) throw new Error('Incomplete source');
+                let context = state;
+                if (CFG.currentItem?.sourceCollection?.path &&
+                    CFG.currentItem.sourceCollection.path !== CFG.sourceCollection.path) {
+                    context = await fetchCurrentItemCollectionState(CFG, 'all');
+                    if (!context.complete || context.fetchError) throw new Error('Incomplete context');
+                }
+                const current = findCurrentItem(context.items || [], CFG);
+                if (!current) throw new Error('Current item unavailable');
+                return selectOrderedCandidates(state.items || [], current, CFG, [], true)
+                    .map(item => ({ ...item, selectionSource: CFG.selection?.order?.source }));
+            }
         };
     }
     // ════════════════════════════════════════════════════════════════
@@ -2516,7 +2542,8 @@ finalItems = applyFallbackFill(finalItems, items, currentItem, {
         }
         const lightboxOptions = getLightboxOptions(CFG);
         const sharedLightbox = lightboxOptions?.urlState &&
-            new URL(location.href).searchParams.get("cb-lightbox") === CFG.key;
+            (new URL(location.href).searchParams.get("cb-lightbox") === CFG.key ||
+              (lightboxOptions.urlState.parameter && new URL(location.href).searchParams.has(lightboxOptions.urlState.parameter)));
         const lazyInit = CFG.performance?.lazyInit !== false && !sharedLightbox;
         if (!lazyInit) {
             runner.start();
@@ -2572,6 +2599,14 @@ finalItems = applyFallbackFill(finalItems, items, currentItem, {
   // ════════════════════════════════════════════════════════════════
   // DÉMARRAGE
   // ════════════════════════════════════════════════════════════════
+
+  window.RelatedBlock = Object.assign({}, window.RelatedBlock || {}, {
+    getOrderItems: async function(config) {
+      const runner = createRunner(normalizeConfig(config));
+      if (!runner) throw new Error('Block unavailable in this context');
+      return runner.getOrderItems();
+    }
+  });
 
   const runnerEntries = CONFIGS
     .map(CFG => ({ CFG, runner: createRunner(CFG) }))

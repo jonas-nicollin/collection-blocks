@@ -80,10 +80,29 @@
     }).filter(Boolean);
     return { items: ordered, missing: missing };
   }
+  function order(items, refs, options) {
+    options = options || {};
+    var rank = new Map((refs || []).map(function(ref, index) {
+      return [ref.source + ':' + ref.id, index];
+    }));
+    function key(item) {
+      var source = item.selectionSource || options.source ||
+        Object.keys(options.sources || {}).find(function(name) {
+          return options.sources[name].path === item.sourcePath;
+        });
+      return source + ':' + item.id;
+    }
+    return items.map(function(item, index) { return { item: item, index: index }; })
+      .sort(function(a, b) {
+        var ar = rank.has(key(a.item)) ? rank.get(key(a.item)) : Infinity;
+        var br = rank.has(key(b.item)) ? rank.get(key(b.item)) : Infinity;
+        return ar === br ? a.index - b.index : ar - br;
+      }).map(function(entry) { return entry.item; });
+  }
   function serialize(refs, options) {
     var items = validate({ version: 1, items: refs }, options.sources || {}, options.maxItems);
     return JSON.stringify({ version: 1, items: items }, null, 2).replace(/</g, '\\u003c');
   }
-  window.CollectionBlocksSelection = { version: '1.1.0', read: read, load: load,
-    validate: validate, catalog: catalog, resolve: resolve, serialize: serialize };
+  window.CollectionBlocksSelection = { version: '1.2.0', read: read, load: load,
+    validate: validate, catalog: catalog, resolve: resolve, order: order, serialize: serialize };
 })();

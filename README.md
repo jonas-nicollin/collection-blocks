@@ -2080,3 +2080,63 @@ Load `dist/extension-controls.min.css` only on sites opting into common control
 alignment, icon sizing and keyboard focus. It supplies no colors, font family
 for text, backgrounds, borders or button shapes. It is not loaded automatically
 by the core or loader. Sites retaining their own controls need no change.
+
+### Automatic membership with editable order
+
+Query and Related accept optional `selection.order`. The regular prefilter,
+publication rules and Related matching still determine membership. Saved
+references rank matching items; missing or excluded references do not create
+cards. Newly matching items follow the saved references in the configured sort
+order. Related applies its limit after ordering; Query applies pagination after
+ordering. Existing installations without this option are unchanged.
+
+```js
+selection: {
+  order: {
+    source: 'team', sources: { team: { path: '/team' } }, maxItems: 200
+  }
+}
+```
+
+Load `extension-selection.js` before the owning block runtime. Store the usual
+hidden `.cb-selection` version-1 document inside its target. The optional editor
+accepts `mode: 'order'` and `getItems: () => QueryBlock.getOrderItems(config)` or
+`RelatedBlock.getOrderItems(config)`. These methods reuse the runtime predicates
+and fetch data without building a second collection of DOM cards. The editor
+cannot add/remove members in this mode. It exports the order as a Code Block;
+it does not save directly to Squarespace. `exportRoot` can name a surrounding
+Code Block root containing several registered targets and static headings; the
+export preserves each target's saved references, omitting rendered card DOM.
+The editor adds `cb-editor--order`; its controls retain existing editor classes.
+
+### Compact profile links and optional sharing
+
+`lightbox.urlState: { parameter: 'profile', pathPrefix: '/team/' }` produces
+`?profile=person-slug`. The parameter must identify one content family on that
+page. When several blocks contain the same person, the first loaded matching
+block handles the direct link. Legacy `cb-lightbox` / `cb-item` links remain
+readable. Only items already loaded by an opted-in block can open; the URL is
+never an instruction to fetch an arbitrary profile. Existing parameters and
+anchors survive opening/closing. Empty sanitized post bodies omit their slot;
+request errors retain the existing fallback message and link.
+
+`extension-share.js` is independent and optional. Configure `CB_SHARE_CONFIGS`
+with a noninteractive `target` container, accessible `label`, optional `url`
+and `title` strings or functions receiving that container. A lightbox exposes
+its item URL/title through `data-cb-share-url` / `data-cb-share-title`; elsewhere
+provide an explicit item URL or the current page URL is used. The control tries
+native sharing, then clipboard, then displays a selectable URL. Cancellation of
+the native share sheet performs no additional action. No social SDK is loaded.
+The public classes are `cb-share`, `cb-share__button`, `cb-share__icon`,
+`cb-share__status` and `cb-share__url`. Presentation belongs to site Custom CSS;
+the decorative icon is aria-hidden, the button named, and status announced.
+These generic extension controls do not belong to one block prefix.
+
+### Source-dependent native banner preparation
+
+`CB_BANNER_LOADING_CONFIGS[].reserveWhen: 'source'` reserves banner geometry only
+when the configured `imageSelector` has a source or `videoSelector` exists.
+A native page without either source never gets a blank reserved banner. This
+option does not change thumbnail-based preparation, which still starts its
+explicit request early. The ready selector and existing timeout release the
+reservation. Omit the option to retain the existing preparation behavior.
