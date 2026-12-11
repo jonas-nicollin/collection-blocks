@@ -6,7 +6,7 @@ const { JSDOM } = require('jsdom');
 const tick = () => new Promise(r => setTimeout(r, 10));
 for (const minified of [false, true]) {
   test(`${minified ? 'dist' : 'source'}: opt-in post body, sanitizing, cache, errors and cancellation`, async () => {
-    const dom = new JSDOM('<button id="trigger">Open</button>', {
+    const dom = fixture('<button id="trigger">Open</button>', {
       url: 'https://site.example/equipe', runScripts: 'outside-only', pretendToBeVisual: true
     });
     const w = dom.window, d = w.document;
@@ -65,7 +65,7 @@ for (const minified of [false, true]) {
 
 for (const minified of [false, true]) {
   test(`${minified ? 'dist' : 'source'}: shared URLs, browser history, safe fixed action and default isolation`, async () => {
-    const dom = new JSDOM('<button id="open">Open</button>', {
+    const dom = fixture('<button id="open">Open</button>', {
       url:'https://site.example/about?lang=fr#team', runScripts:'outside-only', pretendToBeVisual:true
     });
     const w=dom.window,d=w.document;
@@ -110,4 +110,15 @@ for (const minified of [false, true]) {
       box.destroy();plain.destroy();
     } finally {w.close();}
   });
+}
+
+function fixture(...args) {
+  const dom = new JSDOM(...args), w = dom.window;
+  const observers = [], NativeObserver = w.MutationObserver;
+  w.MutationObserver = class extends NativeObserver {
+    constructor(callback) { super(callback); observers.push(this); }
+  };
+  const close = w.close.bind(w);
+  w.close = () => { observers.forEach(observer => observer.disconnect()); close(); };
+  return dom;
 }

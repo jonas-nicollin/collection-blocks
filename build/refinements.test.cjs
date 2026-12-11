@@ -5,7 +5,7 @@ for(const min of [false,true]){
  const name=min?'distribution':'source';
  const load=(w,f)=>w.eval(readFileSync(path.join(__dirname,'..',min?'dist/'+f.replace('.js','.min.js'):f),'utf8'));
  test(name+': order changes ranking only, new matching records remain automatic',()=>{
-  const dom=new JSDOM('',{runScripts:'outside-only'}),w=dom.window;
+  const dom=fixture('',{runScripts:'outside-only'}),w=dom.window;
   try{load(w,'extension-selection.js');const order=w.CollectionBlocksSelection.order;
    const items=[{id:'a'},{id:'new'},{id:'b'}],refs=[{source:'s',id:'removed'},{source:'s',id:'b'}];
    assert.equal(order(items,refs,{source:'s'}).map(i=>i.id).join(','),'b,a,new');
@@ -14,7 +14,7 @@ for(const min of [false,true]){
   }finally{w.close();}
  });
  test(name+': compact URLs preserve history and legacy links, empty bodies disappear',async()=>{
-  const dom=new JSDOM('',{url:'https://example.com/team?lang=fr#staff',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
+  const dom=fixture('',{url:'https://example.com/team?lang=fr#staff',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
   try{load(w,'collection-blocks.js');
    const box=w.CollectionBlocks.createLightbox({prefix:'qb',urlState:{key:'team',parameter:'profil',pathPrefix:'/equipe/'}});
    const payload={content:'<div class="cb-lightbox__content"></div>',itemUrl:'/equipe/a',itemBody:{url:'/equipe/a'},cta:{href:'https://booking.example',newTab:true,label:'Book'}};
@@ -36,7 +36,7 @@ for(const min of [false,true]){
   }finally{w.close();}
  });
  test(name+': order-only editor exports a complete clean multi-block root',async()=>{
-  const dom=new JSDOM('<body class="sqs-edit-mode-active"><div class="root"><h1>Team</h1><div id="a"><div class="cb-selection" hidden>{"version":1,"items":[{"source":"s","id":"b"}]}</div><article class="cb-card">Rendered</article></div><div id="b"><div class="cb-selection" hidden>{"version":1,"items":[]}</div><article>Other rendered</article></div></div></body>',{url:'https://example.com/',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
+  const dom=fixture('<body class="sqs-edit-mode-active"><div class="root"><h1>Team</h1><div id="a"><div class="cb-selection" hidden>{"version":1,"items":[{"source":"s","id":"b"}]}</div><article class="cb-card">Rendered</article></div><div id="b"><div class="cb-selection" hidden>{"version":1,"items":[]}</div><article>Other rendered</article></div></div></body>',{url:'https://example.com/',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.dispatchEvent(new w.Event('close'))};
   let copied='';w.navigator.clipboard={writeText:async text=>{copied=text}};
   const cfg={mode:'order',sources:{s:{path:'/team'}},source:'s',target:'#a',targetClass:'cb-target qb-target',exportRoot:'.root',getItems:async()=>[{id:'a',title:'A',selectionSource:'s'},{id:'b',title:'B',selectionSource:'s'},{id:'new',title:'New',selectionSource:'s'}]};
@@ -54,7 +54,7 @@ for(const min of [false,true]){
   }finally{w.close();}
  });
  test(name+': sharing uses native share or clipboard without duplicate controls',async()=>{
-  const dom=new JSDOM('<div data-cb-share-url="https://example.com/team?profil=a"><div id="portrait"></div></div>',{url:'https://example.com/team',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
+  const dom=fixture('<div data-cb-share-url="https://example.com/team?profil=a"><div id="portrait"></div></div>',{url:'https://example.com/team',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
   w.CB_SHARE_CONFIGS=[{target:'#portrait'}];let copied='';w.navigator.clipboard={writeText:async s=>{copied=s}};
   try{load(w,'extension-share.js');w.CollectionBlocksShare.refresh();assert.equal(d.querySelectorAll('button').length,1);
    assert.equal(d.querySelector('.cb-share__icon').getAttribute('aria-hidden'),'true');d.querySelector('button').click();await pause();
@@ -64,10 +64,21 @@ for(const min of [false,true]){
   }finally{w.close();}
  });
  test(name+': absent native source never reserves blank banner space',async()=>{
-  const dom=new JSDOM('<body><article>No banner</article></body>',{url:'https://example.com/exhibition/a',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
+  const dom=fixture('<body><article>No banner</article></body>',{url:'https://example.com/exhibition/a',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
   try{w.CB_BANNER_LOADING_CONFIGS=[{key:'native',pathPattern:'^/exhibition/',imageSelector:'.stack img',reserveWhen:'source'}];
    load(w,'extension-banner-loading.js');assert(!d.documentElement.hasAttribute('data-cb-banner-pending'));await pause();assert(!d.documentElement.hasAttribute('data-cb-banner-pending'));
    assert.equal(d.querySelectorAll('link[rel=preload]').length,0);
   }finally{w.close();}
  });
+}
+
+function fixture(...args) {
+  const dom = new JSDOM(...args), w = dom.window;
+  const observers = [], NativeObserver = w.MutationObserver;
+  w.MutationObserver = class extends NativeObserver {
+    constructor(callback) { super(callback); observers.push(this); }
+  };
+  const close = w.close.bind(w);
+  w.close = () => { observers.forEach(observer => observer.disconnect()); close(); };
+  return dom;
 }
