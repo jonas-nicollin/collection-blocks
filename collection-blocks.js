@@ -897,6 +897,13 @@
 
   function cleanHTML(str, options) {
     options = options || {};
+    var text = String(str || '');
+
+    // Titles and tags are usually plain text. Keep HTML parsing for markup,
+    // entities and null characters, whose decoding follows browser rules.
+    if (!/[<&\u0000]/.test(text)) {
+      return cleanTextSpacing(text, !!options.preserveLineBreaks);
+    }
 
     if (options.preserveLineBreaks) {
       return cleanTextSpacing(htmlToTextPreservingBreaks(str), true);

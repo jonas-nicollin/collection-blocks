@@ -4,6 +4,26 @@ const pause=()=>new Promise(r=>setTimeout(r,25));
 for(const min of [false,true]){
  const name=min?'distribution':'source';
  const load=(w,f)=>w.eval(readFileSync(path.join(__dirname,'..',min?'dist/'+f.replace('.js','.min.js'):f),'utf8'));
+ test(name+': plain metadata avoids DOM parsing without changing HTML decoding',()=>{
+  const dom=fixture('',{runScripts:'outside-only'}),w=dom.window,d=w.document;
+  try{load(w,'collection-blocks.js');
+   const clean=w.CollectionBlocks.cleanHTML,create=d.createElement.bind(d);
+   let created=0;d.createElement=function(...args){created++;return create(...args)};
+   const plain=['Audrey Helf','  A\u00a0 B  ','a\r\n b\n\n\nc','1 > 0',0,false,null,undefined];
+   for(const preserveLineBreaks of [false,true])for(const value of plain){
+    const normalized=String(value||'').replace(/\u00a0/g,' ').replace(/\r\n?/g,'\n');
+    const expected=preserveLineBreaks?normalized.replace(/[ \t\f\v]+/g,' ').replace(/[ \t]*\n[ \t]*/g,'\n').replace(/\n{3,}/g,'\n\n').trim():normalized.replace(/\s+/g,' ').trim();
+    assert.equal(clean(value,{preserveLineBreaks}),expected);
+   }
+   assert.equal(created,0,'Plain metadata must not allocate parser elements');
+   assert.equal(clean('A &amp; B &#233;'),'A & B é');
+   assert.equal(clean('<p>A</p><p>B<br>C</p>',{preserveLineBreaks:true}),'A\nB\nC');
+   assert.equal(clean('A\u0000B'),'AB');
+   assert.equal(clean('A < B'),'A < B');
+   assert.equal(clean('<script>ignored()</script>Visible'),'ignored()Visible');
+   assert(created>0,'Markup and entities retain the browser parser');
+  }finally{w.close();}
+ });
  test(name+': order changes ranking only, new matching records remain automatic',()=>{
   const dom=fixture('',{runScripts:'outside-only'}),w=dom.window;
   try{load(w,'extension-selection.js');const order=w.CollectionBlocksSelection.order;
@@ -43,6 +63,8 @@ for(const min of [false,true]){
   w.CB_SELECTION_EDITOR_CONFIGS=[cfg,{...cfg,target:'#b'}];
   try{load(w,'extension-selection.js');load(w,'extension-selection-editor.js');d.querySelector('.cb-editor__trigger').click();await pause();
    assert.equal(d.querySelectorAll('.cb-editor__stop').length,3);
+   assert.equal(d.querySelector('.cb-editor__drag').textContent,'↕');
+   assert.match(d.querySelector('.cb-editor__drag').getAttribute('aria-label'),/^Déplacer : /);
    assert(!d.querySelector('.cb-editor__search'));assert(!d.querySelector('[aria-label^="Retirer"]'));
    assert.equal(d.querySelector('.cb-editor__stop .cb-editor__name').textContent,'B');
    d.querySelector('.cb-editor__copy').click();await pause();

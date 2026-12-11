@@ -252,7 +252,7 @@
       selected.forEach(function(ref, i) {
         var item = index.get(key(ref));
         var row = node('div', '__stop'); row.dataset.key = key(ref);
-        var handle = button('__drag', 'drag_indicator');
+        var handle = button('__drag', '↕');
         if (cfg.icons === 'material-symbols') label(handle, '', 'drag_indicator', cfg);
         handle.setAttribute('aria-label', 'Déplacer : ' + clean(item ? item.title : ref.id));
         handle.title = 'Glisser ou utiliser les flèches haut et bas';
