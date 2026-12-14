@@ -82,6 +82,13 @@ for(const min of [false,true]){
    assert.equal(d.querySelector('.cb-share__icon').getAttribute('aria-hidden'),'true');d.querySelector('button').click();await pause();
    assert.equal(copied,'https://example.com/team?profil=a');assert.equal(d.querySelector('[role=status]').textContent,'Lien copié');
    w.navigator.share=async()=>{throw Object.assign(new Error(),{name:'AbortError'})};copied='';d.querySelector('button').click();await pause();assert.equal(copied,'');
+   w.CB_SHARE_CONFIGS[0].nativeShare=false;
+   d.querySelector('button').click();await pause();
+   assert.equal(copied,'https://example.com/team?profil=a');
+   w.navigator.clipboard.writeText=async()=>{throw new Error('Denied')};
+   d.querySelector('button').click();await pause();
+   assert.equal(d.querySelector('input').value,copied);
+   assert.equal(d.activeElement,d.querySelector('input'));
    w.CollectionBlocksShare.destroy();
   }finally{w.close();}
  });

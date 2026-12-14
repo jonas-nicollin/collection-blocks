@@ -29,7 +29,7 @@
         url = urlFor(host, cfg);
         title = typeof cfg.title === 'function' ? cfg.title(host) : cfg.title;
         title = title || host.closest('[data-cb-share-title]')?.dataset.cbShareTitle || document.title;
-        if (navigator.share) {
+        if (cfg.nativeShare !== false && navigator.share) {
           try { await navigator.share({ title: title, url: url }); return; }
           catch (error) { if (error.name === 'AbortError') return; }
         }

@@ -2126,7 +2126,9 @@ and `title` strings or functions receiving that container. A lightbox exposes
 its item URL/title through `data-cb-share-url` / `data-cb-share-title`; elsewhere
 provide an explicit item URL or the current page URL is used. The control tries
 native sharing, then clipboard, then displays a selectable URL. Cancellation of
-the native share sheet performs no additional action. No social SDK is loaded.
+the native share sheet performs no additional action. Set `nativeShare: false`
+to go directly to clipboard and selectable URL, and supply a matching label
+and icon for that action. No social SDK is loaded.
 The public classes are `cb-share`, `cb-share__button`, `cb-share__icon`,
 `cb-share__status` and `cb-share__url`. Presentation belongs to site Custom CSS;
 the decorative icon is aria-hidden, the button named, and status announced.

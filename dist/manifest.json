@@ -184,13 +184,13 @@
     {
       "source": "extension-share.js",
       "output": "dist/extension-share.min.js",
-      "sourceSHA256": "58090fe0223168ce1280c331b22d39de912ac91cebfe1d9d21b49486c927e2d9",
-      "outputSHA256": "c4545ac6d0567bc1690b60ecf713cf90db165b3451f08b8d0845b89481630231",
+      "sourceSHA256": "92b2cd5c2d494b2ee0170d2b989c49c462263edd3b8e975d2d257f03d7a1777d",
+      "outputSHA256": "0921ede4390e759ea6a1dff80b05d46f98a0cc3a1f94cceb7903e4c19eab1278",
       "before": {
-        "raw": 3092
+        "raw": 3121
       },
       "after": {
-        "raw": 2086
+        "raw": 2106
       }
     },
     {
