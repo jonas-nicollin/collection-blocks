@@ -67,6 +67,7 @@
     return url.href;
   }
   function createModel(options, storage) {
+    if (options.persist === false) storage = null;
     var max = Math.min(25, Math.max(1, Math.floor(Number(options.maxStops) || 4)));
     var key = 'cb-route:v1:' + options.storageKey;
     var ids = [], items = [], persistent = !!storage;
@@ -233,7 +234,8 @@
     var locale = utils && utils.resolveLocale ? utils.resolveLocale(options.locale || instance.config.locale) : 'fr';
     var labels = Object.assign({}, words[locale] || words.en, options.i18n || {});
     var storage;
-    try { storage = window.localStorage; } catch (_) { storage = null; }
+    try { storage = options.persist === false ? null : window.localStorage; }
+    catch (_) { storage = null; }
     var model = createModel(options, storage), iconCards = options.cardControl === 'icon';
     var routeParam = options.urlState && (options.urlState.param || 'parcours');
     var modeParam = routeParam && options.urlState.mode;
@@ -246,8 +248,13 @@
     try { var storedMode = storage && storage.getItem(modeKey);
       if (modes.includes(storedMode)) mode = storedMode;
     } catch (_) {}
+    function hasDestination(params) {
+      return options.persist === false && instance.config.deepLink &&
+        (params.get('venue') || params.get('item') || (params.get('lat') && params.get('lng')));
+    }
     function readModeURL(resetMissing) {
-      var value = modeParam && new URL(window.location.href).searchParams.get(modeParam);
+      var params = new URL(window.location.href).searchParams;
+      var value = modeParam && !hasDestination(params) && params.get(modeParam);
       if (value !== null && value !== false && value !== undefined) {
         mode = modes.includes(value) ? value : modes[0];
       } else if (resetMissing) mode = modes[0];
@@ -257,6 +264,8 @@
       ? window.matchMedia(options.listMediaQuery) : null;
     function readRouteURL() {
       var params = new URL(window.location.href).searchParams;
+      // Older links can contain a destination plus an auto-restored route.
+      if (hasDestination(params)) return [];
       return routeParam && params.has(routeParam)
         ? params.get(routeParam).split('|').filter(Boolean).slice(0, model.max) : null;
     }
@@ -293,11 +302,21 @@
     function writeRouteURL() {
       if (!routeParam || pendingRoute !== null || !instance.isComplete()) return;
       var url = new URL(window.location.href);
-      // An explicit empty route overrides a previously saved selection on shared URLs.
-      url.searchParams.set(routeParam, model.selected().map(function(item) {
-        return item.venueKey || item.id;
-      }).join('|'));
-      if (modeParam) url.searchParams.set(modeParam, mode);
+      if (options.persist === false && !model.ids().length) {
+        url.searchParams.delete(routeParam);
+        if (modeParam) url.searchParams.delete(modeParam);
+      } else {
+        if (options.persist === false && instance.config.deepLink) {
+          ['venue', 'item', 'lat', 'lng', 'place'].forEach(function(key) {
+            url.searchParams.delete(key);
+          });
+        }
+        // An explicit empty route overrides a previously saved selection on shared URLs.
+        url.searchParams.set(routeParam, model.selected().map(function(item) {
+          return item.venueKey || item.id;
+        }).join('|'));
+        if (modeParam) url.searchParams.set(modeParam, mode);
+      }
       if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.href);
     }
     var panel = node('details', '');
@@ -474,7 +493,8 @@
         ? model.move(id, action === 'up' ? -1 : 1) : model.toggle(id);
       if (!changed) { status.textContent = labels.limit; return; }
       panel.open = true; refresh();
-      status.textContent = model.persistent() ? labels.saved : labels.unavailable;
+      status.textContent = options.persist === false || model.persistent()
+        ? labels.saved : labels.unavailable;
       if (action !== 'toggle' && action !== 'add') {
         var row = Array.from(list.children).find(function(el) { return el.dataset.routeId === id; });
         var focus = row && row.querySelector('[data-route-action="' + action + '"]:not(:disabled)');

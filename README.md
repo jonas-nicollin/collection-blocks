@@ -1712,6 +1712,21 @@ overrides the default. This does not translate editorial text or all controls.
 Related opts in with `emptyState.message: true`; a string remains a custom
 message, and its existing hidden-on-empty behavior is unchanged.
 
+### Query and Related startup priority (v0.24.4)
+
+Set `performance.priority` per block. Omit it or use `'auto'` for the existing
+near-viewport behavior. Use `'high'` for immediate initialization and `'low'`
+for noncritical blocks below the fold. Low priority waits until window load,
+first interaction, hash navigation or a four-second deadline, whichever comes
+first, then applies normal proximity checks. It also delays that Related
+block's optional preload. Shared data preloads remain independent. Keep blocks
+sharing an insertion point at the same priority to preserve their order.
+
+Direct lightbox links and explicit `lazyInit: false` still start immediately.
+Image request hints remain separate (`performance.priorityImages` for Query).
+Use matching core and block versions. With older core versions low priority
+falls back to normal initialization.
+
 ### Route Planner (optional, v0.13.0)
 
 Load `extension-route-planner.css` and `extension-route-planner.js`. Set a Locator
@@ -1729,6 +1744,13 @@ Filtering, pagination and progressive rendering retain the selected route.
 Stored IDs are resolved against current items; removed places are discarded only
 after a complete successful source load. Browser storage failure does not prevent
 the current route from working. Selection is local, with no account or telemetry.
+
+Set `routePlanner.persist: false` (v0.24.4) to skip browser storage for stops
+and travel mode. With URL state enabled, explicit routes still open in order,
+edits remain shareable, and removing the final stop clears route parameters.
+On Locators with deep links, a destination takes precedence over a conflicting
+route. Beginning a route removes destination parameters from its share URL.
+Existing stored selections are left untouched. Persistence defaults to on.
 
 Visitors add/remove and reorder up to four stops. Google Maps links preserve
 that order and omit an origin so Google can handle it. Walking is the default. Up to

@@ -4920,8 +4920,23 @@ function scheduleConfig(cfg) {
   var sharedLightbox = lightboxOptions && lightboxOptions.urlState &&
     (new URL(location.href).searchParams.get('cb-lightbox') === cfg.key ||
       (lightboxOptions.urlState.parameter && new URL(location.href).searchParams.has(lightboxOptions.urlState.parameter)));
-  var lazyInit = perf.lazyInit !== false && !sharedLightbox;
+  var lazyInit = perf.lazyInit !== false && perf.priority !== 'high' && !sharedLightbox;
+  var utils = getCollectionUtils();
+  if (lazyInit && perf.priority === 'low' && typeof utils?.afterInitialLoad === 'function') {
+    target.dataset.sqbScheduled = 'true';
+    utils.afterInitialLoad(function() {
+      target.dataset.sqbScheduled = 'false';
+      if (target.isConnected && document.querySelector(cfg.target) === target) {
+        observeQueryTarget(cfg, target, true);
+      }
+    });
+    return;
+  }
 
+  observeQueryTarget(cfg, target, lazyInit);
+}
+
+function observeQueryTarget(cfg, target, lazyInit) {
   if (!lazyInit || !('IntersectionObserver' in window)) {
     runConfig(cfg).catch(function(err) {
       if (cfg && cfg.debug) console.warn('[QueryBlock]', cfg.key, err);

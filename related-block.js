@@ -2465,13 +2465,18 @@ finalItems = applyFallbackFill(finalItems, items, currentItem, {
     // ════════════════════════════════════════════════════════════════
     // PRÉCHARGEMENT
     // ════════════════════════════════════════════════════════════════
-    function buildPreloadQueue() {
+    function secondary(CFG) {
+        return CFG.performance?.priority === "low" && CFG.performance?.lazyInit !== false &&
+            typeof getCollectionUtils()?.afterInitialLoad === "function";
+    }
+    function buildPreloadQueue(deferred) {
         const queue = [];
         CONFIGS.forEach(CFG => {
             if (!CFG || CFG.enabled === false) return;
             if (!matchesDevGuard(CFG)) return;
             if (!matchesRequiredBodyClasses(CFG.requiredBodyClasses, CFG.requiredBodyClassesAny)) return;
             if (CFG.preload?.enabled !== true) return;
+            if (secondary(CFG) !== deferred) return;
             const maxPages = CFG.preload?.maxPages || CFG.performance?.maxPages || 5;
             (Array.isArray(CFG.preload?.collections) ? CFG.preload.collections : []).forEach(col => {
                 if (col?.path) queue.push({
@@ -2500,9 +2505,14 @@ finalItems = applyFallbackFill(finalItems, items, currentItem, {
         });
         return uniqBy(queue.filter(i => i.path), i => [ i.path, i.maxPages, i.jsonFormatSuffix ].join("::"));
     }
-    function runPreloadQueue() {
-        const queue = buildPreloadQueue();
+    function runPreloadQueue(deferred = false) {
+        const queue = buildPreloadQueue(deferred);
         if (!queue.length) return;
+        if (deferred) {
+            getCollectionUtils().afterInitialLoad(() => preloadEntries(queue));
+        } else preloadEntries(queue);
+    }
+    function preloadEntries(queue) {
         const runner = async () => {
             const utils = getCollectionUtils();
             if (utils && typeof utils.idlePreload === "function") {
@@ -2534,18 +2544,22 @@ finalItems = applyFallbackFill(finalItems, items, currentItem, {
         if (!("IntersectionObserver" in window)) return false;
         return true;
     }
-    function startRunnerWhenNearTarget(runner, CFG) {
+    function startRunnerWhenNearTarget(runner, CFG, released = false) {
         const target = getInsertTarget(CFG.target);
-        if (!target || !shouldLazyStartRelated()) {
-            runner.start();
-            return;
-        }
         const lightboxOptions = getLightboxOptions(CFG);
         const sharedLightbox = lightboxOptions?.urlState &&
             (new URL(location.href).searchParams.get("cb-lightbox") === CFG.key ||
               (lightboxOptions.urlState.parameter && new URL(location.href).searchParams.has(lightboxOptions.urlState.parameter)));
-        const lazyInit = CFG.performance?.lazyInit !== false && !sharedLightbox;
-        if (!lazyInit) {
+        if (!released && !sharedLightbox && secondary(CFG)) {
+            const path = location.pathname;
+            getCollectionUtils().afterInitialLoad(() => {
+                if (path === location.pathname) startRunnerWhenNearTarget(runner, CFG, true);
+            });
+            return;
+        }
+        const lazyInit = CFG.performance?.lazyInit !== false &&
+            CFG.performance?.priority !== "high" && !sharedLightbox;
+        if (!target || !shouldLazyStartRelated() || !lazyInit) {
             runner.start();
             return;
         }
@@ -2634,6 +2648,7 @@ finalItems = applyFallbackFill(finalItems, items, currentItem, {
       runSharedCollections();
       startSequentially();
       runPreloadQueue();
+      if (CONFIGS.some(cfg => cfg && secondary(cfg))) runPreloadQueue(true);
     } finally {
       window.setTimeout(function() {
         IS_STARTING = false;

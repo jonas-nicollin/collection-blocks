@@ -719,6 +719,27 @@
     return setTimeout(fn, Number(timeout || 600));
   }
 
+  // One gate for optional secondary blocks, independent of data caching.
+  var initialLoad;
+  function afterInitialLoad(start) {
+    if (document.readyState === 'complete') return start();
+    if (!initialLoad) {
+      initialLoad = new Promise(function(resolve) {
+        var events = ['load', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'hashchange'];
+        var deadline = window.setTimeout(release, 4000);
+        function release() {
+          window.clearTimeout(deadline);
+          events.forEach(function(name) { window.removeEventListener(name, release); });
+          resolve();
+        }
+        events.forEach(function(name) {
+          window.addEventListener(name, release, { passive: true });
+        });
+      });
+    }
+    return initialLoad.then(start);
+  }
+
   function idlePreload(entries, options) {
     var list = Array.isArray(entries) ? entries : [entries];
     options = options || {};
@@ -3228,6 +3249,7 @@
   }
 
   var utilsApi = {
+    afterInitialLoad: afterInitialLoad,
     resolveLocale: resolveLocale,
     emptyMessage: emptyMessage,
     rememberOverviewURL: rememberOverviewURL,

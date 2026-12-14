@@ -9,6 +9,91 @@ const manifest = require('../dist/manifest.json');
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 for (const minified of [false, true]) {
+  test(`${minified ? 'distribution' : 'source'}: URL-only routes isolate destinations and keep explicit stops`, () => {
+    const dom = new JSDOM('<div id="map"><div class="lb-sidebar"></div>' +
+      '<div class="lb-card" data-item-id="b"></div></div>', {
+      runScripts: 'outside-only', url: 'https://example.org/map?venue=gallery&parcours=old&transport=driving&q=art'
+    });
+    const w = dom.window, d = w.document, root = d.querySelector('#map');
+    const fixture = [{id:'a',venueKey:'old',title:'First',lat:46,lng:6},
+      {id:'b',venueKey:'gallery',title:'Second',lat:46.1,lng:6}];
+    const storage = w.localStorage;
+    storage.setItem('cb-route:v1:demo','["a"]');
+    storage.setItem('cb-route-mode:v1:demo','driving');
+    const routePlanner = {persist:false, urlState:{param:'parcours',mode:'transport'},
+      travelModes:['walking','driving']};
+    const instance = {root, config:{key:'demo',deepLink:true,display:{},routePlanner},
+      isComplete:()=>true,getItems:()=>fixture};
+    const stops = () => [...root.querySelectorAll('.lb-route-planner__stop')].map(l=>l.dataset.routeId);
+    try {
+      w.eval(readFileSync(path.join(path.join(__dirname,'..'),minified ? 'dist/extension-route-planner.min.js' :
+        'extension-route-planner.js'),'utf8'));
+      const api = w.CollectionBlocksRoutePlanner;
+      const controller = api.mount(instance);
+      assert.deepEqual(stops(),[]);
+      assert.equal(w.location.search,'?venue=gallery&q=art');
+      root.querySelector('.lb-route-planner__add').click();
+      assert.equal(w.location.search,'?q=art&parcours=gallery&transport=walking');
+      root.querySelector('[data-route-action="remove"]').click();
+      assert.equal(w.location.search,'?q=art');
+      for (const [url,ids] of [['?parcours=gallery%7Cold&transport=driving',['b','a']],
+        ['?item=b',[]],['?lat=46&lng=6',[]],['?q=art',[]]]) {
+        w.history.pushState({},'',url); w.dispatchEvent(new w.PopStateEvent('popstate'));
+        assert.deepEqual(stops(),ids);
+        assert.equal(w.location.search,url);
+      }
+      controller.destroy();
+      assert.equal(storage.getItem('cb-route:v1:demo'),'["a"]');
+      assert.equal(storage.getItem('cb-route-mode:v1:demo'),'driving');
+      delete routePlanner.persist;
+      api.mount(instance);
+      assert.deepEqual(stops(),['a']);
+    } finally { w.close(); }
+  });
+
+  test(`${minified ? 'distribution' : 'source'}: Query and Related share one optional startup gate`, async () => {
+    const dom = new JSDOM('<div id="low"></div><div id="auto"></div><div id="more"></div>' +
+      '<div id="first"></div><div id="shared"></div>', {
+      runScripts:'outside-only', pretendToBeVisual:true, url:'https://example.org/item?profil=test'
+    });
+    const w=dom.window, d=w.document, observed=[], stop=manageObservers(w);
+    const load = name => w.eval(readFileSync(path.join(root,
+      minified ? 'dist/'+name+'.min.js' : name+'.js'),'utf8'));
+    try {
+      await pause(0);
+      Object.defineProperty(d,'readyState',{value:'interactive'});
+      w.IntersectionObserver=class {
+        observe(el){observed.push(el.id);}
+        disconnect(){}
+        unobserve(){}
+      };
+      w.fetch=async()=>({ok:true,json:async()=>({items:[]})});
+      const cfg=(key,priority)=>({key,target:'#'+key,sourceCollection:{path:'/'+key},
+        performance:{priority},display:{showTitle:true},filters:false});
+      w.QUERY_BLOCK_CONFIGS=[cfg('low','low'),cfg('auto'),cfg('first','high'),
+        {...cfg('shared','low'),lightbox:{enabled:true,urlState:{parameter:'profil'}}}];
+      w.RELATED_BLOCK_CONFIGS=[{...cfg('more','low'),preload:{enabled:true}}];
+      load('collection-blocks');
+      let preload=0;
+      w.requestIdleCallback=cb=>cb({timeRemaining:()=>20});
+      w.CollectionBlocks.utils.idlePreload=async()=>{preload++};
+      load('query-block');load('related-block');
+      await pause(10);
+      assert.equal(preload,0);
+      assert(!observed.includes('low') && !observed.includes('more'));
+      assert(observed.includes('auto'));
+      for (const id of ['first','shared']) {
+        assert.equal(d.getElementById(id).dataset.sqbInitialized,'true',id);
+      }
+      w.dispatchEvent(new w.Event('wheel'));
+      w.dispatchEvent(new w.Event('load'));
+      await pause(15);
+      assert.equal(observed.filter(id=>id==='low').length,1);
+      assert.equal(observed.filter(id=>id==='more').length,1);
+      assert.equal(preload,1);
+    } finally { stop(); w.close(); }
+  });
+
   test(`${minified ? 'distribution' : 'source'}: editor preserves target badge and confirms current export`, async () => {
     const dom = new JSDOM('<body class="sqs-edit-mode-active"><div id="route" ' +
       'class="cb-target rb-target route" data-rb-label="Parcours &amp; choix">' +
