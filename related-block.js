@@ -2100,6 +2100,19 @@ function selectOrderedCandidates(allItems, currentItem, CFG, orderRefs, unlimite
         ? Infinity
         : Number(CFG.selection?.limit || CFG.display?.maxItems || result.length);
 
+    // Optional editorial ordering of eligible results before manual picks and limits.
+    const prioritize = CFG.selection?.prioritize;
+    if (typeof prioritize === "function" && result.length > 1) {
+        try {
+            const preferred = prioritize(result.slice(), currentItem);
+            if (Array.isArray(preferred)) {
+                const remaining = new Set(result);
+                result = preferred.filter(item => remaining.delete(item)).concat([...remaining]);
+            }
+        } catch (error) {
+            if (CFG.debug) console.warn("[RB] Candidate priority failed", error);
+        }
+    }
     const orderConfig = CFG.selection?.order;
     if (orderConfig && window.CollectionBlocksSelection) {
         result = window.CollectionBlocksSelection.order(result, orderRefs, orderConfig);

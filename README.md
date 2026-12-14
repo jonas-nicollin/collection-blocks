@@ -427,6 +427,13 @@ natural width; legacy inside-label dropdowns retain their existing sizing.
 
 Each config is an object inside `window.RELATED_BLOCK_CONFIGS`.
 
+Optional since v0.24.5, `selection.prioritize(items, currentItem)` receives
+the sorted, deduplicated eligible cards before manual order and limit. Treat
+items as read-only. Return references from the input array in preferred order.
+Other eligible cards retain their order after those picks. Foreign objects
+and duplicates are ignored. Without the callback, or if it throws, the normal
+ranking applies. The callback is synchronous and should make no requests.
+
 ### Top-Level Options
 
 | Option | Default | Description |
@@ -1578,7 +1585,10 @@ Metadata location settings accept `locatorUrl: '/map'`. Together with
 `venue=<key>` for a central venue, or native `lat`, `lng`, `place` coordinates.
 Locator enables these links with `deepLink: { clearLabel: 'Show all places' }`
 (or `true`). It opens the matching popup and focuses both map and list. Its
-reset control uses `cb-locator-reset lb-locator-reset`. Unknown keys do not
+reset control uses `cb-locator-reset lb-locator-reset`. Since v0.24.5, use
+`deepLink: { filterList: false }` to zoom and open the marker while keeping
+the normal directory and filters available without a reset control.
+Unknown keys do not
 silently select an unrelated venue. Existing `href` and native-only usage work
 unchanged. Location enables focused links with `mapLinkFocus: true` alongside
 `mapLinkUrl`.

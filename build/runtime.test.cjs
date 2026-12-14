@@ -614,3 +614,64 @@ for (const minified of [false,true]) {
     }finally{stop();w.close();}
   });
 }
+
+for (const minified of [false,true]) {
+  test(`${minified?'distribution':'source'}: prioritization cannot reintroduce excluded cards`,async()=>{
+    const dom=new JSDOM('<body class="view-item"><div id="picks"></div>',{
+      url:'https://example.com/posts/a',runScripts:'outside-only',pretendToBeVisual:true
+    });
+    const w=dom.window,stop=manageObservers(w);
+    const load=name=>w.eval(readFileSync(path.join(root,minified?'dist/'+name.replace('.js','.min.js'):name),'utf8'));
+    try {
+      const rows=['a','b','c','d'].map(id=>({id,title:id,fullUrl:'/posts/'+id,workflowState:1}));
+      load('collection-blocks.js');
+      w.CollectionBlocks.data.getState=async()=>({items:rows,complete:true,pagesLoaded:1});
+      w.CollectionBlocks.data.get=async()=>rows;
+      let eligible;
+      w.RELATED_BLOCK_CONFIGS=[{key:'picks',target:'#picks',sourceCollection:{path:'/posts'},
+        currentItem:{matchBy:'pathname',sourceCollection:{path:'/posts'}},
+        selection:{constraints:{requireImage:false,excludeCurrentItem:true},sort:[{type:'title'}],
+          prioritize(items,current){eligible=[current.id,...items.map(x=>x.id)];
+            return [current,items[2],items[2],{title:'other'}];},limit:2},
+        display:{showTitle:true,groups:[{role:'body',children:['title']}]},performance:{lazyInit:false}}];
+      load('related-block.js');
+      await waitFor(()=>w.document.querySelectorAll('.rb-card').length===2);
+      assert.deepEqual(eligible,['a','b','c','d']);
+      assert.deepEqual([...w.document.querySelectorAll('.rb-card')].map(x=>x.textContent),['d','b']);
+    }finally{stop();w.close();}
+  });
+}
+for (const minified of [false,true]) for (const filterList of [true,false]) {
+  test(`${minified?'distribution':'source'}: destination focus with filterList=${filterList}`,async()=>{
+    const dom=new JSDOM('<div id="map"></div>',{url:'https://example.com/?item=a',
+      runScripts:'outside-only',pretendToBeVisual:true});
+    const w=dom.window,d=w.document,stop=manageObservers(w),markers=[];
+    const load=name=>w.eval(readFileSync(path.join(root,minified?'dist/'+name.replace('.js','.min.js'):name),'utf8'));
+    try {
+      w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
+      w.ResizeObserver=class{observe(){}disconnect(){}};
+      let zoom;
+      w.HTMLElement.prototype.scrollIntoView=function(){};
+      w.google={maps:{Map:class{addListener(){}fitBounds(){}setCenter(){}panTo(){}setZoom(z){zoom=z;}getZoom(){return zoom;}},
+        event:{addListenerOnce(m,n,fn){w.setTimeout(fn,1);}},LatLngBounds:class{extend(){}},
+        Marker:class{constructor(){markers.push(this);this.events={};}addListener(n,f){this.events[n]=f;}
+          setOpacity(){}setZIndex(){}setVisible(v){this.visible=v;}setPosition(){}},ControlPosition:{}}};
+      load('collection-blocks.js');
+      w.CollectionBlocks.data.getState=async()=>({complete:true,items:['a','b'].map((id,i)=>({id,title:id,
+        fullUrl:'/'+id,location:{mapLat:46+i/100,mapLng:6},venue:{key:id}}))});
+      w.LOCATOR_BLOCK_CONFIGS=[{target:'#map',apiKey:'test',sourceCollection:{path:'/places'},
+        deepLink:filterList?true:{filterList:false},map:{markerStyle:'google',popup:false},
+        performance:{lazyInit:false},display:{pageSize:0,cardLink:true}}];
+      load('locator-block.js');await waitFor(()=>d.querySelector('.lb-card.is-active'));
+      assert.equal(zoom,16);
+      assert.equal(d.querySelectorAll('.lb-card').length,filterList?1:2);
+      assert.equal(!!d.querySelector('.lb-locator-reset'),filterList);
+      assert.equal(markers[1].visible,!filterList);
+      if(!filterList){
+        markers[1].events.click();
+        assert.equal(d.querySelector('.lb-card.is-active').dataset.itemId,'b');
+        assert.equal(w.location.search,'');
+      }
+    }finally{stop();w.close();}
+  });
+}

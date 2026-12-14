@@ -854,6 +854,7 @@ function createInstance(root,allItems,fetchMoreItems,sourceComplete){
   readFilterURL();
   var mapTouched=false;
   var requestedPlace=null, focusedPlace=null, deepLinkOpened=false;
+  var keepDirectory=cfg.deepLink && cfg.deepLink.filterList===false;
   if(cfg.deepLink){
     var params=new URLSearchParams(window.location.search);
     requestedPlace={venue:params.get('venue'),id:params.get('item'),
@@ -881,12 +882,17 @@ function createInstance(root,allItems,fetchMoreItems,sourceComplete){
     if(!item)return;
     deepLinkOpened=true;
     focusedPlace=item;
-    currentItems=getFilteredItems();
-    syncVisibleMarkers();
-    renderList(currentItems,currentItems.length);
-    syncControls();
+    if(!keepDirectory){
+      currentItems=getFilteredItems();
+      syncVisibleMarkers();
+      renderList(currentItems,currentItems.length);
+      syncControls();
+    }else if(markers[item.id]){
+      markers[item.id].marker.setVisible(true);
+    }
     mapTouched=true;
     google.maps.event.addListenerOnce(map,'idle',function(){
+      if(keepDirectory&&focusedPlace!==item)return;
       activate(item.id,true,{scrollCard:false});
       showPopup(item);
     });
@@ -895,6 +901,7 @@ function createInstance(root,allItems,fetchMoreItems,sourceComplete){
   }
   function clearFocusedPlace(){
     if(!focusedPlace)return;
+    if(keepDirectory && activeId)updateMarker(activeId,false);
     focusedPlace=null;
     closePopup();
     activeId=null;
@@ -905,6 +912,7 @@ function createInstance(root,allItems,fetchMoreItems,sourceComplete){
     var url=new URL(window.location.href);
     ['venue','item','lat','lng','place'].forEach(function(key){url.searchParams.delete(key);});
     window.history.replaceState(window.history.state,'',url.href);
+    if(keepDirectory)return;
     currentItems=getFilteredItems();
     syncVisibleMarkers();renderList(currentItems,currentItems.length);syncControls();
     fitItemsOnMap(currentItems,true);
@@ -947,7 +955,7 @@ function createInstance(root,allItems,fetchMoreItems,sourceComplete){
   }
 
   function getFilteredItems(){
-    if(focusedPlace)return [focusedPlace];
+    if(focusedPlace&&!keepDirectory)return [focusedPlace];
     return allItems.filter(function(i){
       var filterOk=!activeZone||getFilterValues(i).indexOf(activeZone)!==-1;
       return filterOk&&matchesSearch(i);
@@ -964,7 +972,7 @@ function createInstance(root,allItems,fetchMoreItems,sourceComplete){
     var controls=root.querySelector('.lb-controls');
     if(!controls)return;
     controls.outerHTML=buildControls(zones,allItems.length,activeZone,activeSearch);
-    if(focusedPlace){
+    if(focusedPlace&&!keepDirectory){
       var controlsNow=root.querySelector('.lb-controls');
       var clear=document.createElement('button');
       clear.type='button';clear.className='cb-locator-reset lb-locator-reset';
@@ -1303,6 +1311,12 @@ function createInstance(root,allItems,fetchMoreItems,sourceComplete){
   function activate(id,pan,opts){
     opts=opts||{};
     if(activeId===id)return;
+    if(keepDirectory&&focusedPlace&&id!==focusedPlace.id){
+      const previous=focusedPlace.id;
+      clearFocusedPlace();
+      const oldCard=root.querySelector('.lb-card[data-item-id="'+previous+'"]');
+      if(oldCard)removeClasses(oldCard,'is-active cb-card--active lb-card--active');
+    }
     if(activeId){updateMarker(activeId,false);var prev=root.querySelector('.lb-card[data-item-id="'+activeId+'"]');if(prev){prev.classList.remove('is-active');prev.classList.remove('cb-card--active');prev.classList.remove('lb-card--active');}}
     activeId=id;updateMarker(id,true);
     var card=root.querySelector('.lb-card[data-item-id="'+id+'"]');
@@ -1385,7 +1399,8 @@ function createInstance(root,allItems,fetchMoreItems,sourceComplete){
     var visibleIds={};
     currentItems.forEach(function(i){visibleIds[i.id]=true;});
     Object.keys(markers).forEach(function(id){
-      markers[id].marker.setVisible(!!visibleIds[id]);
+      markers[id].marker.setVisible(!!visibleIds[id] ||
+        !!(keepDirectory&&focusedPlace&&String(focusedPlace.id)===id));
     });
   }
   function setItems(nextItems,complete){

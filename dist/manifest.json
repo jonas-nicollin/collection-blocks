@@ -304,13 +304,13 @@
     {
       "source": "locator-block.js",
       "output": "dist/locator-block.min.js",
-      "sourceSHA256": "1b894a8c04f377cfc90a72dde8df448460d7782f8f92e732467cb2cb7e6330da",
-      "outputSHA256": "dce62ea3ddf9c86423ea7820feb8beb4d234a3b9ad0d5798a119b1e0f0e9b4d0",
+      "sourceSHA256": "f15b721063862ee9922136b78bb7f3e346aac2e5aa909c19e94b27f49d074fb3",
+      "outputSHA256": "ffb2c48ba06bbf647380fa0d301713df2179bbf018a64c78fac55dacd23cf39f",
       "before": {
-        "raw": 76203
+        "raw": 76935
       },
       "after": {
-        "raw": 46858
+        "raw": 47164
       }
     },
     {
@@ -340,13 +340,13 @@
     {
       "source": "related-block.js",
       "output": "dist/related-block.min.js",
-      "sourceSHA256": "812a8ec91255f3754d402a0ced476b2fc58a58d79955c3206ed7660e01f21e3c",
-      "outputSHA256": "d2abcd80e3faa0921e7a98ac99ee88f07eb277c48b55708b6ce58ff9ffc82de1",
+      "sourceSHA256": "613a8e56b7e97d297325e086b10094f51cb97344a0a411523815c538d9f41480",
+      "outputSHA256": "2cf55c73c926b5ba4b06cdabe1484b633e84a11ea1ffac977585544bf3d2e2e9",
       "before": {
-        "raw": 131689
+        "raw": 132307
       },
       "after": {
-        "raw": 55322
+        "raw": 55567
       }
     },
     {
