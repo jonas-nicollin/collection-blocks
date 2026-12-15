@@ -134,6 +134,18 @@
       }
     },
     {
+      "source": "extension-header.js",
+      "output": "dist/extension-header.min.js",
+      "sourceSHA256": "1c14505f9509c59526876798b0f70aaff8f2d02e835461a574e3cbe52b1f296f",
+      "outputSHA256": "dcf10290d0932ae7d1afd524c391846b35e772ffd1dbd3ee1dbe15ca98545fd3",
+      "before": {
+        "raw": 6883
+      },
+      "after": {
+        "raw": 4158
+      }
+    },
+    {
       "source": "extension-map.js",
       "output": "dist/extension-map.min.js",
       "sourceSHA256": "d88e69bd3dfcb8c97e62560affeb6bcbb6d42acdcf17d9f72d333a519528e4a8",

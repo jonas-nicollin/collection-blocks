@@ -753,6 +753,13 @@ be discoverable before pagination.
 
 ## CSS Class Model
 
+The standalone header extension is independent of card renderers. On successful
+mount it sets `cb-header--ready` on the host and `cb-header--open` while open.
+It creates `cb-header__trigger`, `cb-header__panel`, `cb-header__close`,
+`cb-header__content`, `cb-header__group`, `cb-header__group--<key>` and
+`cb-header__link`. Use `[aria-current]` for the current link. See
+[Header navigation](#header-navigation) for setup.
+
 Common classes start with `cb-*`. Block-specific classes are added alongside them.
 
 New reusable UI must preserve these paired classes for elements and modifiers.
@@ -2174,3 +2181,43 @@ A native page without either source never gets a blank reserved banner. This
 option does not change thumbnail-based preparation, which still starts its
 explicit request early. The ready selector and existing timeout release the
 reservation. Omit the option to retain the existing preparation behavior.
+
+## Header navigation
+
+Optional standalone module. Provide `window.CB_HEADER_CONFIG` before loading
+`dist/extension-header.min.js` once with defer. No dependency on the loader or
+collection data. The native desktop Main Navigation supplies both layouts.
+
+```js
+window.CB_HEADER_CONFIG = {
+  label: 'Navigation',
+  openText: 'Menu',
+  closeText: 'Close',
+  groups: [
+    { key: 'primary', folder: 'main', label: 'Main' },
+    { key: 'secondary', folder: 'info', label: 'Information', optional: true }
+  ],
+  sections: { '/work': ['/project'] }
+};
+```
+
+Folder values are IDs of `.header-nav-folder-content`, independent of labels
+and display order. Omit folder for top-level links. Extra folders and links
+stay accessible in extra groups. An optional `exclude` CSS selector skips
+unassigned fallback anchors (e.g. a legacy trigger). Each destination keeps
+its native href, target and link relations. Current location precedence is
+exact fragment, path, then same-origin section aliases on path boundaries.
+
+`CollectionBlocksHeader.mount(config)` returns a single controller with
+`show()`, `hide()` and `destroy()`. Repeated mount on the same source returns
+it unchanged. Destroy before re-reading links after an in-place navigation edit.
+Missing required groups or unavailable modal support leave the native source
+alone. Host selectors default to `#header` (header), its desktop
+`.header-display-desktop .header-nav-list` (source), and the parent of the list
+(slot). Supply another slot inside the header but outside the source if needed.
+Keep the host visible at mobile widths and hide the source with a scoped
+`[hidden]` rule if site styles override the native attribute. Site CSS owns
+layout, scroll lock, reduced motion, palette, glyphs and responsive control text.
+The dialog is appended to body. Position its close control with viewport
+coordinates `--cb-trigger-x` and `--cb-trigger-y` and its contents below
+`--cb-menu-top`. These measurements leave the shared header height untouched.
