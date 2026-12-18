@@ -280,13 +280,13 @@
     {
       "source": "gallery-block.css",
       "output": "dist/gallery-block.min.css",
-      "sourceSHA256": "e4486c52c9e1fc3dc4c87dfa8cba657ba5a4dffa839cab47e28b23df2cd0693a",
-      "outputSHA256": "c0e14cf5179bf92690040a084e02c16150be2056c097d72d64d1313e2792fb9e",
+      "sourceSHA256": "a2636182406bf441a5a1c868437c08fb1a192d6bfcaf35380f31d4cdf59f4b9a",
+      "outputSHA256": "c8cc103e99516c0ab260ebd6db49f32dc06b66d9077d1a973b9569bb146043bc",
       "before": {
-        "raw": 3753
+        "raw": 4096
       },
       "after": {
-        "raw": 3198
+        "raw": 3447
       }
     },
     {

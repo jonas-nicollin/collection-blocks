@@ -88,3 +88,11 @@
   grid-column: auto;
 }
 
+/* Fancybox mounts its caption and controls outside the site wrapper. */
+.fancybox__container.cb-fancybox,
+.fancybox__container.cb-fancybox :is(.fancybox__caption, .f-carousel__caption,
+  .cb-fancybox__caption, .fancybox__toolbar, .f-carousel__toolbar, button) {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
